@@ -1,0 +1,46 @@
+<!doctype html>
+<html lang="ru">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="ml-session" content="__SESSION__" />
+    <meta name="viewport" content="width=device-width,initial-scale=1" />
+    <link rel="icon" href="data:," />
+    <title>ML Trainer</title>
+    <link rel="stylesheet" href="/static/katex.min.css" />
+    <link rel="stylesheet" href="/static/app.css" />
+    <script defer src="/static/editor.js"></script>
+    <script defer src="/static/katex.min.js"></script>
+    <script defer src="/static/auto-render.min.js"></script>
+    <script defer src="/static/reader.js"></script>
+    <script defer src="/static/progress.js"></script>
+    <script defer src="/static/exam.js"></script>
+    <script defer src="/static/workshops.js"></script>
+    <script defer src="/static/assistant.js"></script>
+    <script defer src="/static/quality.js"></script>
+    <script defer src="/static/livecoding.js"></script>
+    <script defer src="/static/session.js"></script>
+    <script defer src="/static/app.js"></script>
+  </head>
+  <body>
+    <header>
+      <button id="navToggle" aria-label="Оглавление">☰</button>
+      <div id="menu"></div>
+      <button id="timer">Ⅱ 00:00</button>
+      <button id="report">Отчёт за занятие</button>
+      <button id="rightToggle">Помощник</button>
+    </header>
+    <div id="layout">
+      <nav>
+        <select id="days" aria-label="Занятие"></select>
+        <input id="search" placeholder="Поиск по занятию"/>
+        <div id="toc"></div>
+      </nav>
+      <div class="split" id="leftGrip"></div>
+      <main id="main"><div id="page"></div></main>
+      <div class="split" id="rightGrip"></div>
+      <aside id="side"></aside>
+    </div>
+    <dialog id="modal"></dialog>
+    <div role="status" hidden id="toast"></div>
+  </body>
+</html>

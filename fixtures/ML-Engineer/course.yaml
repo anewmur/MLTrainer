@@ -1,0 +1,37 @@
+schema: 1
+id: ml-engineer
+title: ML Engineer
+skills:
+  - id: defaults
+    title: Аргументы по умолчанию
+    revision: 1
+    profile:
+      single: {weight: 5, k: 6, h: 2}
+      written: {weight: 35, k: 2, h: 1}
+      code: {weight: 60, k: 2, h: 1}
+  - id: identity
+    title: Ссылки и идентичность объектов
+    revision: 1
+    profile:
+      predict: {weight: 20, k: 3, h: 1}
+      written: {weight: 80, k: 3, h: 1}
+  - id: collections
+    title: Словарь и множество
+    revision: 1
+    profile:
+      code: {weight: 65, k: 2, h: 1}
+      written: {weight: 35, k: 2, h: 1}
+  - id: iterators
+    title: Итераторы и батчи
+    revision: 1
+    profile:
+      predict: {weight: 15, k: 2, h: 1}
+      code: {weight: 55, k: 2, h: 1}
+      written: {weight: 30, k: 2, h: 1}
+  - id: resources
+    title: Исключения и ресурсы
+    revision: 1
+    profile:
+      code: {weight: 50, k: 2, h: 1}
+      written: {weight: 25, k: 2, h: 1}
+      review: {weight: 25, k: 2, h: 1}

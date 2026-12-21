@@ -1,0 +1,1684 @@
+- id: two-sum
+  title: Два слагаемых
+  difficulty: easy
+  category: Hash Map
+  prompt: |-
+    Верните индексы i < j с суммой target. Выберите минимальный j, затем минимальный i. Если пары нет, верните []. До 100 000 целых чисел.
+
+    two_sum([2, 7, 11], 9) → [0, 1]
+    two_sum([3, 3], 6) → [0, 1]
+  starter: |
+    def two_sum(a: list[int], target: int) -> list[int]:
+        pass
+  solution: |
+    def two_sum(a: list[int], target: int) -> list[int]:
+        first = {}
+        for j, x in enumerate(a):
+            if target-x in first:
+                return [first[target-x], j]
+            first.setdefault(x,j)
+        return []
+  hints:
+  - Сохраните первый индекс каждого уже встреченного значения.
+  time_complexity: O(n) в среднем
+  space_complexity: O(n)
+  check:
+    kind: calls
+    function: two_sum
+    cases:
+    - calls:
+      - args:
+        - - 2
+          - 7
+          - 11
+        - 9
+        save: answer
+      assertions:
+      - op: eq
+        left: answer
+        value:
+        - 0
+        - 1
+    - calls:
+      - args:
+        - - 3
+          - 3
+        - 6
+        save: answer
+      assertions:
+      - op: eq
+        left: answer
+        value:
+        - 0
+        - 1
+    - calls:
+      - args:
+        - []
+        - 1
+        save: answer
+      assertions:
+      - op: eq
+        left: answer
+        value: []
+    - calls:
+      - args:
+        - - 1
+          - 1
+          - 3
+        - 4
+        save: answer
+      assertions:
+      - op: eq
+        left: answer
+        value:
+        - 0
+        - 2
+    - calls:
+      - args:
+        - - -3
+          - 5
+        - 2
+        save: answer
+      assertions:
+      - op: eq
+        left: answer
+        value:
+        - 0
+        - 1
+    - calls:
+      - args:
+        - - 1
+        - 2
+        save: answer
+      assertions:
+      - op: eq
+        left: answer
+        value: []
+- id: subarray-count
+  title: Сколько отрезков дают сумму?
+  difficulty: medium
+  category: Hash Map
+  prompt: |-
+    Посчитайте непустые непрерывные отрезки с суммой k. До 100 000 целых, в том числе отрицательных.
+
+    subarray_count([1, 1, 1], 2) → 2
+    subarray_count([0, 0], 0) → 3
+  starter: |
+    def subarray_count(a: list[int], k: int) -> int:
+        pass
+  solution: |
+    def subarray_count(a: list[int], k: int) -> int:
+        counts = {0:1}
+        s = ans = 0
+        for x in a:
+            s += x
+            ans += counts.get(s-k,0)
+            counts[s] = counts.get(s,0)+1
+        return ans
+  hints:
+  - Сколько раз префиксная сумма была на k меньше текущей?
+  time_complexity: O(n) в среднем
+  space_complexity: O(n)
+  check:
+    kind: calls
+    function: subarray_count
+    cases:
+    - calls:
+      - args:
+        - - 1
+          - 1
+          - 1
+        - 2
+        save: answer
+      assertions:
+      - op: eq
+        left: answer
+        value: 2
+    - calls:
+      - args:
+        - - 0
+          - 0
+        - 0
+        save: answer
+      assertions:
+      - op: eq
+        left: answer
+        value: 3
+    - calls:
+      - args:
+        - []
+        - 0
+        save: answer
+      assertions:
+      - op: eq
+        left: answer
+        value: 0
+    - calls:
+      - args:
+        - - 1
+          - -1
+          - 1
+        - 1
+        save: answer
+      assertions:
+      - op: eq
+        left: answer
+        value: 3
+    - calls:
+      - args:
+        - - -1
+          - -1
+        - -1
+        save: answer
+      assertions:
+      - op: eq
+        left: answer
+        value: 2
+- id: sorted-squares
+  title: Квадраты по порядку
+  difficulty: easy
+  category: Two Pointers
+  prompt: |-
+    Дан неубывающий список целых длины до 100 000. Верните квадраты в неубывающем порядке за линейное время.
+
+    sorted_squares([-4, -1, 2]) → [1, 4, 16]
+    sorted_squares([]) → []
+  starter: |
+    def sorted_squares(a: list[int]) -> list[int]:
+        pass
+  solution: |
+    def sorted_squares(a: list[int]) -> list[int]:
+        out = [0]*len(a)
+        i,j = 0,len(a)-1
+        for k in range(j,-1,-1):
+            if abs(a[i]) > abs(a[j]):
+                out[k] = a[i]**2
+                i += 1
+            else:
+                out[k] = a[j]**2
+                j -= 1
+        return out
+  hints:
+  - Наибольший модуль находится на одном из краёв.
+  time_complexity: O(n)
+  space_complexity: O(1) сверх ответа
+  check:
+    kind: calls
+    function: sorted_squares
+    cases:
+    - calls:
+      - args:
+        - - -4
+          - -1
+          - 2
+        save: answer
+      assertions:
+      - op: eq
+        left: answer
+        value:
+        - 1
+        - 4
+        - 16
+    - calls:
+      - args:
+        - []
+        save: answer
+      assertions:
+      - op: eq
+        left: answer
+        value: []
+    - calls:
+      - args:
+        - - -2
+          - -2
+        save: answer
+      assertions:
+      - op: eq
+        left: answer
+        value:
+        - 4
+        - 4
+    - calls:
+      - args:
+        - - 0
+          - 1
+        save: answer
+      assertions:
+      - op: eq
+        left: answer
+        value:
+        - 0
+        - 1
+    - calls:
+      - args:
+        - - -3
+          - 3
+        save: answer
+      assertions:
+      - op: eq
+        left: answer
+        value:
+        - 9
+        - 9
+- id: max-water
+  title: Самый вместительный резервуар
+  difficulty: medium
+  category: Two Pointers
+  prompt: |-
+    Высота стенки в точке i равна a[i] ≥ 0. Выберите две стенки с максимальной площадью (j−i)·min(a[i],a[j]). При длине меньше двух верните 0. n ≤ 100 000.
+
+    max_water([1, 8, 6, 2, 5, 4, 8, 3, 7]) → 49
+    max_water([2, 2]) → 2
+  starter: |
+    def max_water(a: list[int]) -> int:
+        pass
+  solution: |
+    def max_water(a: list[int]) -> int:
+        l,r = 0,len(a)-1
+        best = 0
+        while l < r:
+            best = max(best,(r-l)*min(a[l],a[r]))
+            if a[l] < a[r]:
+                l += 1
+            else:
+                r -= 1
+        return best
+  hints:
+  - Докажите, что более низкую стенку можно исключить.
+  time_complexity: O(n)
+  space_complexity: O(1)
+  check:
+    kind: calls
+    function: max_water
+    cases:
+    - calls:
+      - args:
+        - - 1
+          - 8
+          - 6
+          - 2
+          - 5
+          - 4
+          - 8
+          - 3
+          - 7
+        save: answer
+      assertions:
+      - op: eq
+        left: answer
+        value: 49
+    - calls:
+      - args:
+        - - 2
+          - 2
+        save: answer
+      assertions:
+      - op: eq
+        left: answer
+        value: 2
+    - calls:
+      - args:
+        - []
+        save: answer
+      assertions:
+      - op: eq
+        left: answer
+        value: 0
+    - calls:
+      - args:
+        - - 0
+          - 4
+        save: answer
+      assertions:
+      - op: eq
+        left: answer
+        value: 0
+    - calls:
+      - args:
+        - - 3
+          - 1
+          - 3
+        save: answer
+      assertions:
+      - op: eq
+        left: answer
+        value: 6
+- id: window-sum
+  title: Лучшие k дней
+  difficulty: easy
+  category: Sliding Window
+  prompt: |-
+    Найдите максимальную сумму ровно k соседних целых. 1 ≤ k ≤ n ≤ 100 000. Значения могут быть отрицательными.
+
+    window_sum([1, 3, -2, 7], 2) → 5
+    window_sum([-5, -2], 1) → -2
+  starter: |
+    def window_sum(a: list[int], k: int) -> int:
+        pass
+  solution: |
+    def window_sum(a: list[int], k: int) -> int:
+        s = sum(a[i] for i in range(k))
+        best = s
+        for i in range(k,len(a)):
+            s += a[i]-a[i-k]
+            best = max(best,s)
+        return best
+  hints:
+  - При смещении меняются только два слагаемых.
+  time_complexity: O(n)
+  space_complexity: O(1)
+  check:
+    kind: calls
+    function: window_sum
+    cases:
+    - calls:
+      - args:
+        - - 1
+          - 3
+          - -2
+          - 7
+        - 2
+        save: answer
+      assertions:
+      - op: eq
+        left: answer
+        value: 5
+    - calls:
+      - args:
+        - - -5
+          - -2
+        - 1
+        save: answer
+      assertions:
+      - op: eq
+        left: answer
+        value: -2
+    - calls:
+      - args:
+        - - 2
+        - 1
+        save: answer
+      assertions:
+      - op: eq
+        left: answer
+        value: 2
+    - calls:
+      - args:
+        - - 2
+          - 0
+          - 1
+        - 3
+        save: answer
+      assertions:
+      - op: eq
+        left: answer
+        value: 3
+    - calls:
+      - args:
+        - - 9
+          - 1
+          - 0
+        - 2
+        save: answer
+      assertions:
+      - op: eq
+        left: answer
+        value: 10
+- id: unique-span
+  title: Подстрока без повторов
+  difficulty: medium
+  category: Sliding Window
+  prompt: |-
+    Верните длину наибольшей непрерывной подстроки без повторяющихся символов. Учитывайте регистр. До 100 000 символов Unicode.
+
+    unique_span('abba') → 2
+    unique_span('ааа') → 1
+  starter: |
+    def unique_span(s: str) -> int:
+        pass
+  solution: |
+    def unique_span(s: str) -> int:
+        last = {}
+        left = best = 0
+        for i,c in enumerate(s):
+            left = max(left,last.get(c,-1)+1)
+            last[c] = i
+            best = max(best,i-left+1)
+        return best
+  hints:
+  - Левая граница никогда не движется назад.
+  time_complexity: O(n) в среднем
+  space_complexity: O(число разных символов)
+  check:
+    kind: calls
+    function: unique_span
+    cases:
+    - calls:
+      - args:
+        - abba
+        save: answer
+      assertions:
+      - op: eq
+        left: answer
+        value: 2
+    - calls:
+      - args:
+        - ааа
+        save: answer
+      assertions:
+      - op: eq
+        left: answer
+        value: 1
+    - calls:
+      - args:
+        - ''
+        save: answer
+      assertions:
+      - op: eq
+        left: answer
+        value: 0
+    - calls:
+      - args:
+        - aA
+        save: answer
+      assertions:
+      - op: eq
+        left: answer
+        value: 2
+    - calls:
+      - args:
+        - dvdf
+        save: answer
+      assertions:
+      - op: eq
+        left: answer
+        value: 3
+    - calls:
+      - args:
+        - a b c
+        save: answer
+      assertions:
+      - op: eq
+        left: answer
+        value: 3
+- id: brackets
+  title: Парные скобки
+  difficulty: easy
+  category: Stack
+  prompt: |-
+    Строка длины до 100 000 состоит из ()[]{}. Проверьте вложенность и парность скобок. Пустая строка корректна.
+
+    brackets('([])') → True
+    brackets('([)]') → False
+  starter: |
+    def brackets(s: str) -> bool:
+        pass
+  solution: |
+    def brackets(s: str) -> bool:
+        stack = []
+        pairs = {')':'(', ']':'[', '}':'{'}
+        for c in s:
+            if c not in pairs:
+                stack.append(c)
+            elif not stack or stack.pop() != pairs[c]:
+                return False
+        return not stack
+  hints:
+  - Закрывающая скобка соответствует последней незакрытой.
+  time_complexity: O(n)
+  space_complexity: O(n)
+  check:
+    kind: calls
+    function: brackets
+    cases:
+    - calls:
+      - args:
+        - ([])
+        save: answer
+      assertions:
+      - op: eq
+        left: answer
+        value: true
+    - calls:
+      - args:
+        - ([)]
+        save: answer
+      assertions:
+      - op: eq
+        left: answer
+        value: false
+    - calls:
+      - args:
+        - ''
+        save: answer
+      assertions:
+      - op: eq
+        left: answer
+        value: true
+    - calls:
+      - args:
+        - ']'
+        save: answer
+      assertions:
+      - op: eq
+        left: answer
+        value: false
+    - calls:
+      - args:
+        - ((
+        save: answer
+      assertions:
+      - op: eq
+        left: answer
+        value: false
+    - calls:
+      - args:
+        - '{}[]'
+        save: answer
+      assertions:
+      - op: eq
+        left: answer
+        value: true
+- id: warmer-days
+  title: Потепление
+  difficulty: medium
+  category: Stack
+  prompt: |-
+    Для каждого дня верните число дней до первой строго более высокой температуры, либо 0, если её нет. До 100 000 целых.
+
+    warmer_days([4, 3, 5]) → [2, 1, 0]
+    warmer_days([1, 1]) → [0, 0]
+  starter: |
+    def warmer_days(a: list[int]) -> list[int]:
+        pass
+  solution: |
+    def warmer_days(a: list[int]) -> list[int]:
+        wait = [0]*len(a)
+        stack = []
+        for i,x in enumerate(a):
+            while stack and a[stack[-1]] < x:
+                j = stack.pop()
+                wait[j] = i-j
+            stack.append(i)
+        return wait
+  hints:
+  - Храните индексы дней, для которых ответ ещё неизвестен.
+  time_complexity: O(n), каждый индекс снимается один раз
+  space_complexity: O(n)
+  check:
+    kind: calls
+    function: warmer_days
+    cases:
+    - calls:
+      - args:
+        - - 4
+          - 3
+          - 5
+        save: answer
+      assertions:
+      - op: eq
+        left: answer
+        value:
+        - 2
+        - 1
+        - 0
+    - calls:
+      - args:
+        - - 1
+          - 1
+        save: answer
+      assertions:
+      - op: eq
+        left: answer
+        value:
+        - 0
+        - 0
+    - calls:
+      - args:
+        - []
+        save: answer
+      assertions:
+      - op: eq
+        left: answer
+        value: []
+    - calls:
+      - args:
+        - - 2
+          - 1
+          - 1
+          - 3
+        save: answer
+      assertions:
+      - op: eq
+        left: answer
+        value:
+        - 3
+        - 2
+        - 1
+        - 0
+    - calls:
+      - args:
+        - - -2
+          - -1
+        save: answer
+      assertions:
+      - op: eq
+        left: answer
+        value:
+        - 1
+        - 0
+- id: lower-bound
+  title: Позиция вставки
+  difficulty: easy
+  category: Binary Search
+  prompt: |-
+    Найдите первый индекс со значением ≥ x или длину массива. Массив неубывающий, 0 ≤ n ≤ 100 000. Требуется логарифмическое время без bisect.
+
+    lower_bound([1, 2, 2, 4], 2) → 1
+    lower_bound([1], 3) → 1
+  starter: |
+    def lower_bound(a: list[int], x: int) -> int:
+        pass
+  solution: |
+    def lower_bound(a: list[int], x: int) -> int:
+        l,r = 0,len(a)
+        while l < r:
+            m = (l+r)//2
+            if a[m] < x:
+                l = m+1
+            else:
+                r = m
+        return l
+  hints:
+  - Ищите границу на полуинтервале [l, r).
+  time_complexity: O(log n)
+  space_complexity: O(1)
+  check:
+    kind: calls
+    function: lower_bound
+    cases:
+    - calls:
+      - args:
+        - - 1
+          - 2
+          - 2
+          - 4
+        - 2
+        save: answer
+      assertions:
+      - op: eq
+        left: answer
+        value: 1
+    - calls:
+      - args:
+        - - 1
+        - 3
+        save: answer
+      assertions:
+      - op: eq
+        left: answer
+        value: 1
+    - calls:
+      - args:
+        - []
+        - 0
+        save: answer
+      assertions:
+      - op: eq
+        left: answer
+        value: 0
+    - calls:
+      - args:
+        - - 1
+          - 3
+        - 2
+        save: answer
+      assertions:
+      - op: eq
+        left: answer
+        value: 1
+    - calls:
+      - args:
+        - - 1
+          - 2
+        - 0
+        save: answer
+      assertions:
+      - op: eq
+        left: answer
+        value: 0
+- id: min-speed
+  title: Минимальная скорость
+  difficulty: medium
+  category: Binary Search
+  prompt: |-
+    Есть n партий по a[i] единиц. За час можно обработать до v единиц только одной партии. Найдите минимальную целую скорость для завершения за h часов. 1 ≤ n ≤ 10⁵, n ≤ h ≤ 10⁹, 1 ≤ a[i] ≤ 10⁹.
+
+    min_speed([3, 6, 7, 11], 8) → 4
+    min_speed([9], 2) → 5
+  starter: |
+    def min_speed(a: list[int], h: int) -> int:
+        pass
+  solution: |
+    def min_speed(a: list[int], h: int) -> int:
+        l,r = 1,max(a)
+        while l < r:
+            m = (l+r)//2
+            if sum((x+m-1)//m for x in a) <= h:
+                r = m
+            else:
+                l = m+1
+        return l
+  hints:
+  - Достаточность скорости монотонна. Округляйте время каждой партии вверх.
+  time_complexity: O(n log(max(a)+1))
+  space_complexity: O(1)
+  check:
+    kind: calls
+    function: min_speed
+    cases:
+    - calls:
+      - args:
+        - - 3
+          - 6
+          - 7
+          - 11
+        - 8
+        save: answer
+      assertions:
+      - op: eq
+        left: answer
+        value: 4
+    - calls:
+      - args:
+        - - 9
+        - 2
+        save: answer
+      assertions:
+      - op: eq
+        left: answer
+        value: 5
+    - calls:
+      - args:
+        - - 5
+          - 2
+        - 2
+        save: answer
+      assertions:
+      - op: eq
+        left: answer
+        value: 5
+    - calls:
+      - args:
+        - - 1
+        - 100
+        save: answer
+      assertions:
+      - op: eq
+        left: answer
+        value: 1
+    - calls:
+      - args:
+        - - 1000000000
+        - 3
+        save: answer
+      assertions:
+      - op: eq
+        left: answer
+        value: 333333334
+- id: can-attend
+  title: Расписание встреч
+  difficulty: easy
+  category: Intervals
+  prompt: |-
+    Встречи [начало, конец) упорядочены по началу. Можно ли посетить их все? Конец одной может совпадать с началом другой. До 100 000 пар целых, начало < конец.
+
+    can_attend([[0, 2], [2, 4]]) → True
+    can_attend([[1, 4], [2, 3]]) → False
+  starter: |
+    def can_attend(slots: list[list[int]]) -> bool:
+        pass
+  solution: |
+    def can_attend(slots: list[list[int]]) -> bool:
+        return all(slots[i-1][1] <= slots[i][0] for i in range(1,len(slots)))
+  hints:
+  - Для первой накладки достаточно сравнить соседние встречи.
+  time_complexity: O(n)
+  space_complexity: O(1)
+  check:
+    kind: calls
+    function: can_attend
+    cases:
+    - calls:
+      - args:
+        - - - 0
+            - 2
+          - - 2
+            - 4
+        save: answer
+      assertions:
+      - op: eq
+        left: answer
+        value: true
+    - calls:
+      - args:
+        - - - 1
+            - 4
+          - - 2
+            - 3
+        save: answer
+      assertions:
+      - op: eq
+        left: answer
+        value: false
+    - calls:
+      - args:
+        - []
+        save: answer
+      assertions:
+      - op: eq
+        left: answer
+        value: true
+    - calls:
+      - args:
+        - - - 1
+            - 2
+        save: answer
+      assertions:
+      - op: eq
+        left: answer
+        value: true
+    - calls:
+      - args:
+        - - - 1
+            - 3
+          - - 1
+            - 3
+        save: answer
+      assertions:
+      - op: eq
+        left: answer
+        value: false
+- id: merge-ranges
+  title: Объединение отрезков
+  difficulty: medium
+  category: Intervals
+  prompt: |-
+    Объедините пересекающиеся замкнутые отрезки, в том числе с общей границей. Верните список по возрастанию начала. Вход не отсортирован. До 100 000 пар целых l ≤ r.
+
+    merge_ranges([[5, 8], [1, 5]]) → [[1, 8]]
+    merge_ranges([[1, 2], [4, 5]]) → [[1, 2], [4, 5]]
+  starter: |
+    def merge_ranges(ranges: list[list[int]]) -> list[list[int]]:
+        pass
+  solution: |
+    def merge_ranges(ranges: list[list[int]]) -> list[list[int]]:
+        out = []
+        for l,r in sorted(ranges):
+            if out and l <= out[-1][1]:
+                out[-1][1] = max(out[-1][1],r)
+            else:
+                out.append([l,r])
+        return out
+  hints:
+  - После сортировки достаточно расширять последний отрезок.
+  time_complexity: O(n log n)
+  space_complexity: O(n)
+  check:
+    kind: calls
+    function: merge_ranges
+    cases:
+    - calls:
+      - args:
+        - - - 5
+            - 8
+          - - 1
+            - 5
+        save: answer
+      assertions:
+      - op: eq
+        left: answer
+        value:
+        - - 1
+          - 8
+    - calls:
+      - args:
+        - - - 1
+            - 2
+          - - 4
+            - 5
+        save: answer
+      assertions:
+      - op: eq
+        left: answer
+        value:
+        - - 1
+          - 2
+        - - 4
+          - 5
+    - calls:
+      - args:
+        - []
+        save: answer
+      assertions:
+      - op: eq
+        left: answer
+        value: []
+    - calls:
+      - args:
+        - - - 1
+            - 7
+          - - 3
+            - 4
+          - - 6
+            - 9
+        save: answer
+      assertions:
+      - op: eq
+        left: answer
+        value:
+        - - 1
+          - 9
+    - calls:
+      - args:
+        - - - 0
+            - 0
+          - - 0
+            - 0
+        save: answer
+      assertions:
+      - op: eq
+        left: answer
+        value:
+        - - 0
+          - 0
+- id: stock-profit
+  title: Одна сделка
+  difficulty: easy
+  category: Arrays & Strings
+  prompt: |-
+    По ценам за n дней найдите максимальную прибыль от одной покупки и последующей продажи. Можно отказаться от сделки. 0 ≤ n ≤ 100 000, цены целые неотрицательные.
+
+    stock_profit([7, 1, 5, 3, 6, 4]) → 5
+    stock_profit([5, 2]) → 0
+  starter: |
+    def stock_profit(a: list[int]) -> int:
+        pass
+  solution: |
+    def stock_profit(a: list[int]) -> int:
+        low = float('inf')
+        best = 0
+        for price in a:
+            low = min(low,price)
+            best = max(best,price-low)
+        return best
+  hints:
+  - Рассмотрите каждый день как дату продажи.
+  time_complexity: O(n)
+  space_complexity: O(1)
+  check:
+    kind: calls
+    function: stock_profit
+    cases:
+    - calls:
+      - args:
+        - - 7
+          - 1
+          - 5
+          - 3
+          - 6
+          - 4
+        save: answer
+      assertions:
+      - op: eq
+        left: answer
+        value: 5
+    - calls:
+      - args:
+        - - 5
+          - 2
+        save: answer
+      assertions:
+      - op: eq
+        left: answer
+        value: 0
+    - calls:
+      - args:
+        - []
+        save: answer
+      assertions:
+      - op: eq
+        left: answer
+        value: 0
+    - calls:
+      - args:
+        - - 3
+        save: answer
+      assertions:
+      - op: eq
+        left: answer
+        value: 0
+    - calls:
+      - args:
+        - - 2
+          - 8
+          - 1
+          - 4
+        save: answer
+      assertions:
+      - op: eq
+        left: answer
+        value: 6
+- id: except-self
+  title: Все множители, кроме одного
+  difficulty: medium
+  category: Arrays & Strings
+  prompt: |-
+    Верните для каждого i произведение всех чисел, кроме a[i], без деления. 2 ≤ n ≤ 100 000. Все промежуточные произведения помещаются в 64 бита.
+
+    except_self([1, 2, 3]) → [6, 3, 2]
+    except_self([0, 2, 0]) → [0, 0, 0]
+  starter: |
+    def except_self(a: list[int]) -> list[int]:
+        pass
+  solution: |
+    def except_self(a: list[int]) -> list[int]:
+        out = [1]*len(a)
+        p = 1
+        for i,x in enumerate(a):
+            out[i] = p
+            p *= x
+        p = 1
+        for i in reversed(range(len(a))):
+            out[i] *= p
+            p *= a[i]
+        return out
+  hints:
+  - Запишите произведения слева, затем домножьте справа.
+  time_complexity: O(n)
+  space_complexity: O(1) сверх ответа
+  check:
+    kind: calls
+    function: except_self
+    cases:
+    - calls:
+      - args:
+        - - 1
+          - 2
+          - 3
+        save: answer
+      assertions:
+      - op: eq
+        left: answer
+        value:
+        - 6
+        - 3
+        - 2
+    - calls:
+      - args:
+        - - 0
+          - 2
+          - 0
+        save: answer
+      assertions:
+      - op: eq
+        left: answer
+        value:
+        - 0
+        - 0
+        - 0
+    - calls:
+      - args:
+        - - -2
+          - 0
+          - 3
+        save: answer
+      assertions:
+      - op: eq
+        left: answer
+        value:
+        - 0
+        - -6
+        - 0
+    - calls:
+      - args:
+        - - 7
+          - 8
+        save: answer
+      assertions:
+      - op: eq
+        left: answer
+        value:
+        - 8
+        - 7
+    - calls:
+      - args:
+        - - -1
+          - -1
+          - -1
+        save: answer
+      assertions:
+      - op: eq
+        left: answer
+        value:
+        - 1
+        - 1
+        - 1
+- id: climb
+  title: Подъём по лестнице
+  difficulty: easy
+  category: Dynamic Programming
+  prompt: |-
+    Сколько способов пройти ровно n ступеней шагами по 1 или 2? Порядок важен. 0 ≤ n ≤ 45, пустой путь считается одним способом.
+
+    climb(3) → 3
+    climb(0) → 1
+  starter: |
+    def climb(n: int) -> int:
+        pass
+  solution: |
+    def climb(n: int) -> int:
+        a,b = 1,1
+        for _ in range(n):
+            a,b = b,a+b
+        return a
+  hints:
+  - Каким мог быть последний шаг?
+  time_complexity: O(n)
+  space_complexity: O(1)
+  check:
+    kind: calls
+    function: climb
+    cases:
+    - calls:
+      - args:
+        - 3
+        save: answer
+      assertions:
+      - op: eq
+        left: answer
+        value: 3
+    - calls:
+      - args:
+        - 0
+        save: answer
+      assertions:
+      - op: eq
+        left: answer
+        value: 1
+    - calls:
+      - args:
+        - 1
+        save: answer
+      assertions:
+      - op: eq
+        left: answer
+        value: 1
+    - calls:
+      - args:
+        - 5
+        save: answer
+      assertions:
+      - op: eq
+        left: answer
+        value: 8
+    - calls:
+      - args:
+        - 10
+        save: answer
+      assertions:
+      - op: eq
+        left: answer
+        value: 89
+- id: fewest-coins
+  title: Минимум монет
+  difficulty: medium
+  category: Dynamic Programming
+  prompt: |-
+    Наберите сумму amount минимальным числом монет. Каждый номинал доступен без ограничений. Верните −1, если это невозможно. До 30 положительных целых номиналов, 0 ≤ amount ≤ 10 000.
+
+    fewest_coins([1, 3, 4], 6) → 2
+    fewest_coins([2], 3) → -1
+  starter: |
+    def fewest_coins(coins: list[int], amount: int) -> int:
+        pass
+  solution: |
+    def fewest_coins(coins: list[int], amount: int) -> int:
+        inf = amount+1
+        dp = [0]+[inf]*amount
+        for c in coins:
+            for s in range(c,amount+1):
+                dp[s] = min(dp[s],1+dp[s-c])
+        return -1 if dp[amount] == inf else dp[amount]
+  hints:
+  - Храните минимум для каждой меньшей суммы.
+  time_complexity: O(amount · len(coins))
+  space_complexity: O(amount)
+  check:
+    kind: calls
+    function: fewest_coins
+    cases:
+    - calls:
+      - args:
+        - - 1
+          - 3
+          - 4
+        - 6
+        save: answer
+      assertions:
+      - op: eq
+        left: answer
+        value: 2
+    - calls:
+      - args:
+        - - 2
+        - 3
+        save: answer
+      assertions:
+      - op: eq
+        left: answer
+        value: -1
+    - calls:
+      - args:
+        - []
+        - 0
+        save: answer
+      assertions:
+      - op: eq
+        left: answer
+        value: 0
+    - calls:
+      - args:
+        - - 5
+        - 20
+        save: answer
+      assertions:
+      - op: eq
+        left: answer
+        value: 4
+    - calls:
+      - args:
+        - - 2
+          - 5
+        - 11
+        save: answer
+      assertions:
+      - op: eq
+        left: answer
+        value: 4
+    - calls:
+      - args:
+        - []
+        - 2
+        save: answer
+      assertions:
+      - op: eq
+        left: answer
+        value: -1
+- id: tree-depth
+  title: Высота дерева
+  difficulty: easy
+  category: Trees
+  prompt: |-
+    Верните число узлов в самом длинном пути от корня до листа. Для пустого дерева верните 0. Дерево задано как [значение, левое, правое], пустое дерево — None. До 10 000 узлов, высота ≤ 200.
+
+    tree_depth([1, [2, None, None], [3, [4, None, None], None]]) → 3
+    tree_depth(None) → 0
+  starter: |
+    def tree_depth(tree: list | None) -> int:
+        pass
+  solution: |
+    def tree_depth(tree: list | None) -> int:
+        if tree is None:
+            return 0
+        return 1+max(tree_depth(tree[1]),tree_depth(tree[2]))
+  hints:
+  - Сравните высоты поддеревьев.
+  time_complexity: O(n)
+  space_complexity: O(h), h — высота
+  check:
+    kind: calls
+    function: tree_depth
+    cases:
+    - calls:
+      - args:
+        - &id002
+          - 1
+          - - 2
+            - null
+            - null
+          - - 3
+            - - 4
+              - null
+              - null
+            - null
+        save: answer
+      assertions:
+      - op: eq
+        left: answer
+        value: 3
+    - calls:
+      - args:
+        - null
+        save: answer
+      assertions:
+      - op: eq
+        left: answer
+        value: 0
+    - calls:
+      - args:
+        - &id001
+          - -3
+          - null
+          - null
+        save: answer
+      assertions:
+      - op: eq
+        left: answer
+        value: 1
+    - calls:
+      - args:
+        - &id003
+          - -2
+          - - -1
+            - null
+            - null
+          - - -5
+            - null
+            - null
+        save: answer
+      assertions:
+      - op: eq
+        left: answer
+        value: 2
+    - calls:
+      - args:
+        - - 0
+          - *id001
+          - null
+        save: answer
+      assertions:
+      - op: eq
+        left: answer
+        value: 2
+- id: path-sum
+  title: Лучший путь в дереве
+  difficulty: medium
+  category: Trees
+  prompt: |-
+    Найдите максимальную сумму значений на непустом простом пути между любыми вершинами. Допустима одна вершина. Значения от −1000 до 1000, дерево непустое. Дерево задано как [значение, левое, правое], пустое дерево — None. До 10 000 узлов, высота ≤ 200.
+
+    path_sum([1, [2, None, None], [3, [4, None, None], None]]) → 10
+    path_sum([-3, None, None]) → -3
+  starter: |
+    def path_sum(tree: list) -> int:
+        pass
+  solution: |
+    def path_sum(tree: list) -> int:
+        best = tree[0]
+        def gain(node):
+            nonlocal best
+            if node is None:
+                return 0
+            x,left,right = node
+            l,r = max(0,gain(left)),max(0,gain(right))
+            best = max(best,x+l+r)
+            return x+max(l,r)
+        gain(tree)
+        return best
+  hints:
+  - Родителю можно передать только одну ветвь. Локально можно соединить две.
+  time_complexity: O(n)
+  space_complexity: O(h), h — высота
+  check:
+    kind: calls
+    function: path_sum
+    cases:
+    - calls:
+      - args:
+        - *id002
+        save: answer
+      assertions:
+      - op: eq
+        left: answer
+        value: 10
+    - calls:
+      - args:
+        - *id001
+        save: answer
+      assertions:
+      - op: eq
+        left: answer
+        value: -3
+    - calls:
+      - args:
+        - *id003
+        save: answer
+      assertions:
+      - op: eq
+        left: answer
+        value: -1
+    - calls:
+      - args:
+        - - -10
+          - - 9
+            - null
+            - null
+          - - 20
+            - - 15
+              - null
+              - null
+            - - 7
+              - null
+              - null
+        save: answer
+      assertions:
+      - op: eq
+        left: answer
+        value: 42
+    - calls:
+      - args:
+        - - 5
+          - *id001
+          - *id001
+        save: answer
+      assertions:
+      - op: eq
+        left: answer
+        value: 5
+- id: reachable
+  title: Есть ли маршрут?
+  difficulty: easy
+  category: Graphs
+  prompt: |-
+    Дан ориентированный граф списками исходящих соседей g[i]. Вершины пронумерованы от 0 до n−1. Достижима ли t из s? Допустим путь длины 0. 1 ≤ n ≤ 100 000, до 200 000 рёбер.
+
+    reachable([[1], [2], []], 0, 2) → True
+    reachable([[1], []], 1, 0) → False
+  starter: |
+    def reachable(g: list[list[int]], s: int, t: int) -> bool:
+        pass
+  solution: |
+    def reachable(g: list[list[int]], s: int, t: int) -> bool:
+        seen = {s}
+        stack = [s]
+        while stack:
+            u = stack.pop()
+            if u == t:
+                return True
+            for v in g[u]:
+                if v not in seen:
+                    seen.add(v)
+                    stack.append(v)
+        return False
+  hints:
+  - Отмечайте вершину при добавлении в список обхода.
+  time_complexity: O(V+E)
+  space_complexity: O(V)
+  check:
+    kind: calls
+    function: reachable
+    cases:
+    - calls:
+      - args:
+        - - - 1
+          - - 2
+          - []
+        - 0
+        - 2
+        save: answer
+      assertions:
+      - op: eq
+        left: answer
+        value: true
+    - calls:
+      - args:
+        - - - 1
+          - []
+        - 1
+        - 0
+        save: answer
+      assertions:
+      - op: eq
+        left: answer
+        value: false
+    - calls:
+      - args:
+        - - []
+        - 0
+        - 0
+        save: answer
+      assertions:
+      - op: eq
+        left: answer
+        value: true
+    - calls:
+      - args:
+        - - - 1
+          - - 0
+          - []
+        - 0
+        - 2
+        save: answer
+      assertions:
+      - op: eq
+        left: answer
+        value: false
+    - calls:
+      - args:
+        - - - 0
+            - 1
+          - []
+        - 0
+        - 1
+        save: answer
+      assertions:
+      - op: eq
+        left: answer
+        value: true
+- id: course-order
+  title: Зависимости курсов
+  difficulty: medium
+  category: Graphs
+  prompt: |-
+    Можно ли пройти все n курсов? Пара [a,b] означает, что b надо пройти раньше a. Индексы от 0 до n−1. 1 ≤ n ≤ 100 000, до 200 000 пар, возможны повторы и самозависимости.
+
+    course_order(2, [[1, 0]]) → True
+    course_order(2, [[1, 0], [0, 1]]) → False
+  starter: |
+    def course_order(n: int, pairs: list[list[int]]) -> bool:
+        pass
+  solution: |
+    def course_order(n: int, pairs: list[list[int]]) -> bool:
+        g = [[] for _ in range(n)]
+        degree = [0]*n
+        for a,b in pairs:
+            g[b].append(a)
+            degree[a] += 1
+        ready = [i for i in range(n) if degree[i] == 0]
+        done = 0
+        while ready:
+            u = ready.pop()
+            done += 1
+            for v in g[u]:
+                degree[v] -= 1
+                if degree[v] == 0:
+                    ready.append(v)
+        return done == n
+  hints:
+  - Последовательно убирайте вершины без входящих рёбер.
+  time_complexity: O(V+E)
+  space_complexity: O(V+E)
+  check:
+    kind: calls
+    function: course_order
+    cases:
+    - calls:
+      - args:
+        - 2
+        - - - 1
+            - 0
+        save: answer
+      assertions:
+      - op: eq
+        left: answer
+        value: true
+    - calls:
+      - args:
+        - 2
+        - - - 1
+            - 0
+          - - 0
+            - 1
+        save: answer
+      assertions:
+      - op: eq
+        left: answer
+        value: false
+    - calls:
+      - args:
+        - 1
+        - []
+        save: answer
+      assertions:
+      - op: eq
+        left: answer
+        value: true
+    - calls:
+      - args:
+        - 3
+        - - - 1
+            - 1
+        save: answer
+      assertions:
+      - op: eq
+        left: answer
+        value: false
+    - calls:
+      - args:
+        - 4
+        - - - 1
+            - 0
+          - - 1
+            - 0
+          - - 3
+            - 2
+        save: answer
+      assertions:
+      - op: eq
+        left: answer
+        value: true
+    - calls:
+      - args:
+        - 4
+        - - - 1
+            - 2
+          - - 2
+            - 3
+          - - 3
+            - 1
+        save: answer
+      assertions:
+      - op: eq
+        left: answer
+        value: false

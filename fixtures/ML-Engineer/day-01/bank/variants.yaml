@@ -1,0 +1,44 @@
+# Две учебные адаптации примеров из документации Python, ссылки в соответствующих разделах.
+- kind: task
+  id: default-choice-b
+  revision: 1
+  family: docs-default-values
+  pool: practice
+  skill: defaults
+  difficulty: 1
+  type: single
+  prompt: |
+    В одном процессе работает обработчик запросов.
+    def log(user, names=[]):
+        names.append(user)
+        return len(names)
+
+    log("Аня")
+    log("Борис", [])
+    print(log("Вера"))
+    Что напечатает последняя строка?
+  options:
+    - {id: one, text: "1"}
+    - {id: two, text: "2"}
+    - {id: three, text: "3"}
+  correct: [two]
+  explanation: Вызовы без второго аргумента изменяют общий список. Борис попал в отдельный список, переданный явно.
+  example_result: "В общем списке к концу остались ['Аня', 'Вера']. Его длина равна 2."
+- kind: task
+  id: iterators-predict-b
+  revision: 1
+  family: iterators-predict-family
+  pool: practice
+  skill: iterators
+  type: predict
+  difficulty: 1
+  prompt: |
+    Источник один, а читателей два. Введи вывод print как в Python.
+    rows = iter([10, 20, 30, 40])
+    reader = iter(rows)
+    next(reader)
+    next(rows)
+    print(list(reader))
+  expected: "[30, 40]"
+  explanation: Для этого итератора iter(rows) возвращает тот же объект. Оба читателя сдвигают одну позицию.
+  example_result: "reader получил 10, затем rows получил 20. Остались [30, 40]."

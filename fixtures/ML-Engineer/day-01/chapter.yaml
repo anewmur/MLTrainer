@@ -1,0 +1,13 @@
+schema: 1
+id: day-01
+order: 1
+revision: 2
+planned_minutes: 300
+title: День 1 · Python Core
+sections:
+  - {id: python-core, title: Аргументы по умолчанию, file: 01-python.md}
+  - {id: structures, title: Ссылки и списки, file: 02-structures.md}
+  - {id: collections, title: Словарь и множество, file: 03-collections.md}
+  - {id: iterator-section, title: Итераторы и батчи, file: 04-iterators.md}
+  - {id: resources-section, title: Исключения и ресурсы, file: 05-error-handling.md}
+  - {id: recall, title: Устный разбор и закрепление, file: 06-recall.md}

@@ -1,0 +1,27 @@
+services:
+  data:
+    image: mltrainer-core:6
+    command:
+    - python
+    - /opt/trainer/fixture.py
+    - serve
+    healthcheck:
+      test:
+      - CMD
+      - python
+      - /opt/trainer/fixture.py
+      - serve
+      interval: 2s
+      timeout: 3s
+      retries: 15
+  trainer:
+    image: mltrainer-core:6
+    command:
+    - python
+    - /opt/trainer/fixture.py
+    - train
+    environment:
+      DATA_URL: http://localhost:8000/values
+    depends_on:
+      data:
+        condition: service_started

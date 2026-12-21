@@ -1,0 +1,15 @@
+.venv/
+userdata/
+__pycache__/
+*.py[cod]
+*.sqlite
+*.sqlite-*
+*.db
+server_stdout.log
+server_stderr.log
+*.log
+.pytest_cache/
+.idea/
+.vscode/
+backups/
+.env

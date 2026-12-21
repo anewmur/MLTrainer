@@ -1,0 +1,74 @@
+compose:
+  title: "Compose · готовность API"
+  runtime: core
+  example: |
+    services:
+      api:
+        image: model-api
+        healthcheck:
+          test: ["CMD", "python", "ready.py"]
+          interval: 3s
+          timeout: 2s
+          retries: 10
+      client:
+        image: client
+        environment:
+          URL: http://api:9000/predict
+        depends_on:
+          api:
+            condition: service_healthy
+  file: compose.yaml
+  editor: compose.yaml
+  prompt: |
+    В контейнере trainer не удаётся получить данные. Исправь три значения в compose.yaml. Обработчик data слушает порт 8000, возвращает [2, 4, 9] по пути /values и готов через секунду после старта. Команда serve запускает сервер, подкоманда health проверяет готовность. Дождись успешной проверки перед запуском trainer. На выходе ожидается MEAN=5.0.
+  tip: "У каждого контейнера свой localhost. Имя сервиса становится адресом в общей сети. Для ожидания работающего API нужна связь healthcheck и depends_on."
+  docs: https://docs.docker.com/compose/how-tos/startup-order/
+volume:
+  title: "Compose · общий том"
+  runtime: core
+  example: |
+    services:
+      fit:
+        image: training
+        volumes: ["models:/out"]
+      predict:
+        image: inference
+        depends_on:
+          fit:
+            condition: service_completed_successfully
+        volumes: ["models:/in:ro"]
+    volumes:
+      models: {}
+  file: volume.yaml
+  editor: compose.yaml
+  prompt: |
+    trainer записывает /results/mean.json и завершает работу. report должен прочитать файл только после успешного завершения trainer. Объяви общий именованный том metrics, подключи его в /results, запрети report запись. Ожидается SAVED=5.0. Сохрани имена и команды. Используй краткую запись томов.
+  tip: "Файл из слоя одного контейнера не возникает в другом. Объяви том в корне, используй :ro у читателя. Для конечной задачи есть условие service_completed_successfully."
+  docs: https://docs.docker.com/reference/compose-file/volumes/
+airflow:
+  title: "Airflow · граф и запуск"
+  runtime: airflow
+  editor: dag.py
+  file: dag.py
+  prompt: |
+    Исправь DAG equipment. Ожидается цепочка load → fit → validate. Передай значения через TaskFlow, вычисли среднее [2, 4, 9] и проверь его в validate. Верни число из fit. Оставь объект DAG в переменной pipeline. Проверка запускает DAG дважды для разных дат и читает XCom.
+  tip: "Порядок вызовов декорированных функций в коде не создаёт зависимость. Передай результат load() в fit, результат fit — в validate."
+  docs: https://airflow.apache.org/docs/apache-airflow/2.10.5/core-concepts/debug.html
+mlflow:
+  title: "MLflow · сравнение моделей"
+  runtime: mlflow
+  editor: train.py
+  file: train.py
+  prompt: |
+    Обучи три дерева решений глубины 2, 4, 8 на одной разбивке. В эксперименте trees создай по одному завершённому запуску для каждой глубины. Запиши max_depth, валидационную ROC-AUC как roc_auc и дерево как артефакт model.joblib. В best_depth запиши глубину лучшего дерева, при равенстве выбери меньшую. Сохрани заданные seed и размеры выборок.
+  tip: "Вызывай start_run внутри цикла. Для ROC-AUC нужны вероятности положительного класса. Сравнивай запуски на validation."
+  docs: https://mlflow.org/docs/latest/ml/tracking/
+http:
+  title: "Python · повтор HTTP-запроса"
+  runtime: core
+  editor: main.py
+  file: client.py
+  prompt: |
+    Запроси /values у сервиса по адресу из переменной TRAINER_HTTP. Первый GET вернёт 503, второй — 200 и JSON с ключом values. Повтори запрос только при 503, максимум три обращения. Напечатай среднее, запиши число в переменную mean. Сервис работает внутри контейнера.
+  tip: "urllib выбрасывает HTTPError при ответе 503. Ограничь число попыток и разбери поле values."
+  docs: https://docs.python.org/3/library/urllib.request.html
