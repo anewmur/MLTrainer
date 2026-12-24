@@ -1,0 +1,12 @@
+schema: 1
+id: ml-engineer
+title: ML Engineer
+skills:
+  - id: defaults
+    domain: Python
+    title: Аргументы по умолчанию
+    revision: 1
+    profile:
+      single: {weight: 5, k: 6, h: 2}
+      written: {weight: 35, k: 2, h: 1}
+      code: {weight: 60, k: 2, h: 1}

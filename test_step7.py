@@ -4,7 +4,7 @@ from unittest import TestCase
 from unittest.mock import patch
 from tempfile import TemporaryDirectory
 from pathlib import Path
-import copy, shutil, json
+import copy, os, shutil, json
 from fastapi import HTTPException
 from app import (
     main,
@@ -326,6 +326,7 @@ class Step7(TestCase):
 class OfflineAdapterTests(TestCase):
     def test_wire_and_no_retries(self):
         with (
+            patch.dict(os.environ, {"MLTRAINER_API_KEY": "test-credential"}),
             patch.object(llm, "vault", return_value="test-credential") as vault,
             patch.object(llm.http.client, "HTTPSConnection") as client,
         ):

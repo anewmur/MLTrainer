@@ -10,11 +10,14 @@ from app import main, exam, study, extras, assistant_api, livecoding
 from test_step4 import route
 
 
+FIXTURE=Path(__file__).parent/"fixtures/step11"
+
+
 class SessionTests(unittest.TestCase):
     def setUp(self):
         tmp=tempfile.TemporaryDirectory()
         self.addCleanup(tmp.cleanup)
-        env=patch.object(main,"DB",Path(tmp.name)/"progress.sqlite")
+        env=patch.multiple(main,DB=Path(tmp.name)/"progress.sqlite",COURSE=FIXTURE)
         env.start()
         self.addCleanup(env.stop)
 
@@ -87,10 +90,12 @@ class StabilizationTests(SessionTests):
 
     def test_planned_minutes_and_gate_without_service_headings(self):
         import shutil
+        import yaml
         with tempfile.TemporaryDirectory() as tmp:
             course=Path(tmp)
             shutil.copyfile(main.COURSE/"course.yaml",course/"course.yaml")
-            (course/"day-01.md").write_text("---\nid: lesson-01\norder: 1\ntitle: Проверка\nskills: [defaults]\nplanned_minutes: 120\n---\n## Произвольная тема\nТеория\n",encoding="utf8")
+            skill=yaml.safe_load((course/"course.yaml").read_text(encoding="utf8"))["skills"][0]["id"]
+            (course/"day-01.md").write_text(f"---\nid: lesson-01\norder: 1\ntitle: Проверка\nskills: [{skill}]\nplanned_minutes: 120\n---\n## Произвольная тема\nТеория\n",encoding="utf8")
             with patch.object(main,"COURSE",course):
                 data=main.snapshot()
                 self.assertEqual(data["days"][0]["planned_minutes"],120)
