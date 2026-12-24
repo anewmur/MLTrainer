@@ -1,3 +1,159 @@
+function appendInline(target, text) {
+  const segs = String(text ?? "").split(/`([^`\r\n]+)`/g);
+  for (let j = 0; j < segs.length; j++) {
+    if (j % 2 === 1) target.append(el("code", segs[j], "prompt-inline"));
+    else if (segs[j]) target.append(document.createTextNode(segs[j]));
+  }
+}
+function parseMdRow(line) {
+  return line.trim().replace(/^\|/, "").replace(/\|$/, "").split("|").map((c) => c.trim());
+}
+function isMdTableSep(line) {
+  return /^\s*\|?\s*:?-{2,}:?\s*(\|\s*:?-{2,}:?\s*)+\|?\s*$/.test(line);
+}
+const SQL_MULTI_KW = [
+  "LEFT OUTER JOIN", "RIGHT OUTER JOIN", "FULL OUTER JOIN",
+  "INSERT INTO", "ON CONFLICT", "DO UPDATE", "DO NOTHING",
+  "GROUP BY", "ORDER BY", "PARTITION BY", "DELETE FROM",
+  "PRIMARY KEY", "LEFT JOIN", "RIGHT JOIN", "INNER JOIN",
+  "FULL JOIN", "CROSS JOIN", "IS NOT", "NOT NULL", "UNION ALL",
+];
+const SQL_SINGLE_KW = new Set([
+  "BEGIN", "COMMIT", "ROLLBACK", "EXCLUDED",
+  "SELECT", "FROM", "WHERE", "JOIN", "LEFT", "RIGHT", "INNER", "OUTER", "FULL", "CROSS",
+  "ON", "WITH", "AS", "HAVING", "LIMIT", "OFFSET",
+  "CASE", "WHEN", "THEN", "ELSE", "END", "NULL", "IS", "NOT", "AND", "OR", "IN", "EXISTS",
+  "DISTINCT", "UNION", "ALL", "CREATE", "TABLE", "UNIQUE", "VALUES", "UPDATE", "SET", "INTO",
+  "ASC", "DESC", "OVER", "WINDOW", "FILTER", "DEFAULT", "TRUE", "FALSE", "RETURNING",
+  "INSERT", "DELETE", "CONFLICT", "DO", "GROUP", "ORDER", "PARTITION", "BY", "PRIMARY", "KEY",
+]);
+const SQL_FN = new Set([
+  "CAST", "COALESCE", "ROW_NUMBER", "RANK", "DENSE_RANK", "LAG", "LEAD",
+  "SUM", "COUNT", "AVG", "MIN", "MAX",
+]);
+const SQL_TOKEN_RE = new RegExp(
+  "(--[^\\r\\n]*)" +
+  "|(\\/\\*[\\s\\S]*?\\*\\/)" +
+  "|('(?:''|[^'])*')" +
+  "|(?<![A-Za-z0-9_])(" + SQL_MULTI_KW.map((k) => k.replace(/ /g, "\\s+")).join("|") + ")(?![A-Za-z0-9_])" +
+  "|(?<![A-Za-z0-9_])([A-Za-z_][A-Za-z0-9_]*)(?![A-Za-z0-9_])" +
+  "|(?<![A-Za-z0-9_])(\\d+(?:\\.\\d+)?)(?![A-Za-z0-9_])",
+  "gi"
+);
+function highlightSql(code) {
+  if (!code || code.dataset.hl === "1") return;
+  const src = code.textContent || "";
+  const frag = document.createDocumentFragment();
+  SQL_TOKEN_RE.lastIndex = 0;
+  let last = 0;
+  let m;
+  while ((m = SQL_TOKEN_RE.exec(src)) !== null) {
+    if (m.index > last) frag.append(document.createTextNode(src.slice(last, m.index)));
+    const tok = m[0];
+    if (m[1] || m[2]) frag.append(el("span", tok, "sql-com"));
+    else if (m[3]) frag.append(el("span", tok, "sql-str"));
+    else if (m[4]) frag.append(el("span", tok, "sql-kw"));
+    else if (m[5]) {
+      const upper = tok.toUpperCase();
+      if (SQL_FN.has(upper)) frag.append(el("span", tok, "sql-fn"));
+      else if (SQL_SINGLE_KW.has(upper)) frag.append(el("span", tok, "sql-kw"));
+      else frag.append(document.createTextNode(tok));
+    } else if (m[6]) frag.append(el("span", tok, "sql-num"));
+    else frag.append(document.createTextNode(tok));
+    last = SQL_TOKEN_RE.lastIndex;
+  }
+  if (last < src.length) frag.append(document.createTextNode(src.slice(last)));
+  code.replaceChildren(frag);
+  code.dataset.hl = "1";
+}
+function highlightCodeBlocks(container) {
+  if (!container) return;
+  for (const code of container.querySelectorAll("pre > code")) {
+    const pre = code.parentElement;
+    const match = (code.className || "").match(/\blanguage-([a-zA-Z0-9_-]+)\b/);
+    const lang = match ? match[1].toLowerCase() : (pre?.dataset.lang || "").toLowerCase();
+    if (lang && pre && !pre.dataset.lang) pre.dataset.lang = lang;
+    if (lang === "sql") highlightSql(code);
+  }
+}
+function renderPrompt(text) {
+  const wrap = el("div", null, "prompt");
+  const raw = String(text ?? "");
+  const fenceRe = /```([a-zA-Z0-9_-]+)?[ \t]*\r?\n?([\s\S]*?)```/g;
+  const parts = [];
+  let fLast = 0;
+  let fm;
+  while ((fm = fenceRe.exec(raw)) !== null) {
+    parts.push({ type: "text", val: raw.slice(fLast, fm.index) });
+    parts.push({ type: "code", lang: (fm[1] || "").toLowerCase(), val: fm[2] });
+    fLast = fenceRe.lastIndex;
+  }
+  parts.push({ type: "text", val: raw.slice(fLast) });
+  for (let i = 0; i < parts.length; i++) {
+    const seg = parts[i];
+    const part = seg.val;
+    if (seg.type === "code") {
+      const pre = el("pre", null, "prompt-code");
+      const code = el("code", part.replace(/^\r?\n|\r?\n$/g, ""));
+      if (seg.lang) {
+        pre.dataset.lang = seg.lang;
+        code.className = "language-" + seg.lang;
+      }
+      pre.append(code);
+      if (seg.lang === "sql") highlightSql(code);
+      wrap.append(pre);
+    } else if (part) {
+      const lines = part.split(/\r?\n/);
+      let buf = [];
+      const flushBuf = () => {
+        const txt = buf.join("\n").trim();
+        buf = [];
+        if (!txt) return;
+        const p = el("p", null, "prompt-text");
+        appendInline(p, txt);
+        wrap.append(p);
+      };
+      for (let k = 0; k < lines.length; k++) {
+        if (k + 1 < lines.length && lines[k].includes("|") && isMdTableSep(lines[k + 1])) {
+          flushBuf();
+          const headCells = parseMdRow(lines[k]);
+          const bodyRows = [];
+          k += 2;
+          while (k < lines.length && lines[k].includes("|") && lines[k].trim() !== "") {
+            bodyRows.push(parseMdRow(lines[k]));
+            k++;
+          }
+          k--;
+          const tbl = el("table");
+          const thead = el("thead");
+          const htr = el("tr");
+          for (const c of headCells) {
+            const th = el("th");
+            appendInline(th, c);
+            htr.append(th);
+          }
+          thead.append(htr);
+          const tbody = el("tbody");
+          for (const r of bodyRows) {
+            const tr = el("tr");
+            for (const c of r) {
+              const td = el("td");
+              appendInline(td, c);
+              tr.append(td);
+            }
+            tbody.append(tr);
+          }
+          tbl.append(thead, tbody);
+          wrap.append(tbl);
+        } else {
+          buf.push(lines[k]);
+        }
+      }
+      flushBuf();
+    }
+  }
+  return wrap;
+}
 "use strict";
 const sessionToken = document.querySelector('meta[name="ml-session"]').content;
 const $ = (s) => document.querySelector(s),
@@ -139,6 +295,8 @@ const labels = {
 };
 const pages = {
   lesson: "Занятие",
+  program: "Программа",
+  control: "Контроль",
   stats: "Прогресс",
   settings:"Настройки",
 };
@@ -217,16 +375,25 @@ addEventListener("pagehide", () => {
       }).catch(() => {});
   }
 });
+let aiReady = false;
 async function refresh() {
   await flushNotes();
   state = await api("study");
   notes = state.notes;
+  try {
+    const cfg = await api("ai");
+    aiReady = !!(cfg && cfg.enabled && String(cfg.endpoint || "").trim() && String(cfg.grader_model || cfg.model || "").trim());
+  } catch {
+    aiReady = false;
+  }
   const prefix = draftPrefix();
   for (const name of Object.keys(localStorage))
     if (name.startsWith(prefix)) {
       const k = name.slice(prefix.length);
       try {
+        const serverRecheck = notes[k]?.predict_recheck;
         notes[k] = JSON.parse(localStorage[name]);
+        if (serverRecheck) notes[k].predict_recheck = serverRecheck;
         saveNote(k, {});
       } catch {
         toast("Не удалось восстановить локальный черновик.");
@@ -246,22 +413,34 @@ for (const [side, min] of [
 ]) {
   const grip = $("#" + side + "Grip");
   if (localStorage[side])
-    root.style.setProperty("--" + side, localStorage[side]);
+    layout.style.setProperty("--" + side, localStorage[side]);
+  if (!grip) continue;
   grip.onpointerdown = (e) => {
-    grip.setPointerCapture(e.pointerId);
-    grip.onpointermove = (ev) => {
-      const width =
-        Math.min(
-          innerWidth * 0.36,
-          Math.max(min, side === "left" ? ev.clientX : innerWidth - ev.clientX),
-        ) + "px";
-      root.style.setProperty("--" + side, width);
+    if (e.button !== 0) return;
+    e.preventDefault();
+    root.classList.add("resizing");
+    try { grip.setPointerCapture(e.pointerId); } catch {}
+    const onMove = (ev) => {
+      const maxW = Math.max(min, innerWidth * 0.45);
+      const raw = side === "left" ? ev.clientX : innerWidth - ev.clientX;
+      const width = Math.min(maxW, Math.max(min, raw)) + "px";
+      layout.style.setProperty("--" + side, width);
       localStorage[side] = width;
     };
+    const onStop = () => {
+      root.classList.remove("resizing");
+      removeEventListener("pointermove", onMove);
+      removeEventListener("pointerup", onStop);
+      removeEventListener("pointercancel", onStop);
+      grip.onlostpointercapture = null;
+    };
+    addEventListener("pointermove", onMove);
+    addEventListener("pointerup", onStop);
+    addEventListener("pointercancel", onStop);
+    grip.onlostpointercapture = onStop;
   };
-  grip.onlostpointercapture = () => (grip.onpointermove = null);
   grip.ondblclick = () => {
-    root.style.removeProperty("--" + side);
+    layout.style.removeProperty("--" + side);
     localStorage.removeItem(side);
   };
 }
@@ -439,8 +618,7 @@ function clockStep() {
     !paused &&
     !document.hidden &&
     document.hasFocus() &&
-    ["lesson","control"].includes(active) &&
-    (sectionId || controlNow)
+    (active === "lesson" && sectionId) || controlNow
   ) {
     const category = controlNow ? "Контроль" : getSection()?.part==="live" ? "Livecoding" :
       practiceContext?.id.startsWith("lab:") ? "Стенды" : current ? "Практика" : "Теория";
@@ -471,7 +649,7 @@ async function ensureDay(id) {
   if (!d) throw Error("Раздел недоступен. Обнови главы.");
   if (!d.started || d.id!==openedDay) {
     if (document.body.hasAttribute("data-opening"))
-      throw Error("Открываю другой день…");
+      throw Error("Открываю другое занятие…");
     document.body.setAttribute("data-opening", id);
     layout.inert = true;
     $("#menu").inert = true;
@@ -531,16 +709,19 @@ function menu() {
   $("#menu").replaceChildren(
     ...Object.entries(pages)
       .filter(()=>!controlNow)
-      .map(([id, t]) =>
-        btn(t, () => navigate(id), id === active ? "active" : ""),
-      ),
+      .map(([id, t]) => {
+        const due = id === "control" && course?.due ? course.due : 0;
+        const label = due ? t + " (" + due + ")" : t;
+        const cls = [id === active ? "active" : "", due ? "warn" : ""].filter(Boolean).join(" ");
+        return btn(label, () => navigate(id), cls);
+      }),
   );
   for(const id of ["#navToggle","#report","#rightToggle"])
     $(id).hidden = controlNow;
 }
 async function navigate(id) {
   if (controlNow) return;
-  if (id === "lesson") {await ensureDay(sectionId);course=await api("course");}
+  if (id === "lesson" || id === "control") {if (id === "lesson") await ensureDay(sectionId);course=await api("course");}
   tickFlush();
   current = null;
   active = id;
@@ -559,9 +740,11 @@ function render() {
   menu();
   page.replaceChildren();
   if (active === "lesson") lesson();
+  if (active === "program") program();
+  if (active === "control") controlTab();
   if (active === "stats") stats();
   if(active==="settings") settingsPage().catch(e=>toast(e.message));
-  if (active !== "control") drawAssistant();
+  if (!controlNow) drawAssistant();
   main.scrollTop = previousScroll;
 }
 function lesson() {
@@ -571,12 +754,8 @@ function lesson() {
   if (day.skills) {
     if(section.part==="live") {livePage().catch(e=>toast(e.message));return;}
     routeBar(day,section);
-    if(section.locked) {
-      page.append(box("🔒 Сначала пройдите отложенный контроль ("+course.due+" задач)",
-        btn("К контролю",()=>jump(day.sections.find(s=>s.part==="review").id),"primary")));
-      return;
-    }
     if(section.part==="review") reviewSection();
+    if(section.part==="final") finalReviewBlock();
     if(section.blocks.some(b=>b.kind==="text") && section.blocks.some(b=>b.kind==="slot"))
       page.append(btn("Сразу к практике ↓",()=>page.querySelector("[data-variant]")?.scrollIntoView()));
   } else page.append(el("h1",section.title));
@@ -633,6 +812,7 @@ function lesson() {
       { left: "$", right: "$", display: false },
     ],
   });
+  highlightCodeBlocks(page);
 }
 function choice(task, answer, onChange) {
   const list = el("div");
@@ -643,7 +823,7 @@ function choice(task, answer, onChange) {
     mark.checked = Array.isArray(answer) && answer.includes(op.id);
     mark.onchange = () =>
       onChange([...list.querySelectorAll("input:checked")].map((e) => e.value));
-    option.append(mark, el("span", op.text));
+    const span = el("span"); if (String(op.text ?? "").includes("```")) span.append(renderPrompt(op.text)); else appendInline(span, op.text); option.append(mark, span);
     list.append(option);
   }
   return list;
@@ -688,7 +868,7 @@ function card(t) {
     saved = JSON.parse(t.state.answer ?? "null");
   let answer = n.draft ?? saved ?? (coding ? t.starter : "");
   const badge=el("small", t.type==="single"?"":t.type==="multi"?"Выберите несколько вариантов":labels[t.type]);
-  const b = box("", badge, el("p", t.prompt, "prompt"));
+  const b = box("", badge, renderPrompt(t.prompt));
   b.id = "task-" + t.id;
   b.dataset.issue = t.issue_id;
   b.dataset.variant = t.id;
@@ -775,6 +955,17 @@ function card(t) {
         const on = b.classList.toggle("whole-editor");
         e.target.textContent = on ? "Свернуть редактор" : "Развернуть редактор";
       }),
+      btn("Сбросить к стартовому коду", () => {
+        if (answer === t.starter) {
+          toast("Уже стартовый код");
+          return;
+        }
+        if (!confirm("Сбросить черновик к стартовому коду? Текущие правки пропадут."))
+          return;
+        saveNote(k, { draft: t.starter });
+        sync(k).catch((e) => toast(e.message));
+        render();
+      }),
       editor,
     );
     b.onkeydown = (e) => {
@@ -791,7 +982,13 @@ function card(t) {
     };
   } else {
     const field = el("textarea");
-    field.placeholder = "Твой ответ";
+    if (t.type === "predict") {
+      field.className = "answer-short";
+      field.rows = 2;
+    } else {
+      field.className = "answer-editor";
+    }
+    field.placeholder = t.type === "review" ? "Твоё ревью кода…" : "Твой ответ";
     field.value = answer;
     field.oninput = () => set(field.value);
     b.append(field);
@@ -880,12 +1077,6 @@ function card(t) {
     actions.append(
       trialButton,
       checkButton,
-      btn("Исходный код", () => {
-        if (confirm("Вернуть заготовку?")) {
-          set(t.starter);
-          render();
-        }
-      }),
     );
   actions.append(
     btn(n.bookmark ? "★ В закладках" : "☆ В закладки", () => {
@@ -947,6 +1138,48 @@ function card(t) {
         "muted",
       ),
     );
+  if (t.type === "predict") {
+    const stateAns = (() => {
+      if (t.state.answer == null) return null;
+      try {
+        return JSON.parse(t.state.answer);
+      } catch {
+        return t.state.answer;
+      }
+    })();
+    const pr =
+      n.predict_recheck &&
+      stateAns != null &&
+      String(n.predict_recheck.answer) === String(stateAns)
+        ? n.predict_recheck
+        : null;
+    if (pr && pr.note) {
+      const label =
+        pr.llm_score === 1
+          ? "Зачтено с оговоркой (исходный строгий балл: 0) · " + pr.note
+          : pr.note;
+      b.append(el("p", label, pr.llm_score === 1 ? "good" : "muted"));
+    }
+    if (t.state.score === 0 && aiReady && (!pr || pr.fallback)) {
+      const recheckBtn = btn("Опечатка / формат? Проверить моделью", async (ev) => {
+        const button = ev.currentTarget;
+        button.disabled = true;
+        button.textContent = "Проверяем…";
+        try {
+          const res = await api("item/" + t.id + "/recheck-predict", {});
+          if (res.course) course = res.course;
+          await refresh();
+          render();
+          if (res.fallback) toast(res.note || "Не удалось выполнить допроверку");
+        } catch (err) {
+          button.disabled = false;
+          button.textContent = "Опечатка / формат? Проверить моделью";
+          toast(err.message);
+        }
+      });
+      b.append(recheckBtn);
+    }
+  }
   if (rowState?.pending && ["written", "review"].includes(t.type))
     b.append(
       btn("Проверить письменный ответ", () =>
@@ -1002,15 +1235,6 @@ function card(t) {
         );
     }),
   );
-  for (let i = 1; i <= t.hints_count; i++)
-    more.prepend(
-      btn("Подсказка " + i, async () =>
-        popup(
-          "Подсказка",
-          el("p", (await api("reveal/" + t.id + "/" + i, {})).text),
-        ),
-      ),
-    );
   const unsure = select(
     [
       ["", "Уверенность"],

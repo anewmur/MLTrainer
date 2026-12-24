@@ -1,0 +1,15 @@
+database: db2.sql
+ordered: true
+expected_rows:
+- - 1
+  - А
+  - 2
+  - 3
+- - 3
+  - В
+  - 0
+  - 0
+- - 4
+  - Г
+  - 1
+  - 0

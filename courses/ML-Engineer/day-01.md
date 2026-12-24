@@ -1,7 +1,7 @@
 ---
 id: python-01
 order: 1
-title: День 1 · Python и диагностика ML
+title: Python и диагностика ML
 skills: [py_internals, py_structures, numpy_pandas_core, sklearn_pipelines]
 livecoding_default: 5
 planned_minutes: 360
@@ -16,7 +16,7 @@ planned_minutes: 360
 
 ## Повторение и контроль
 
-Это первый день, поэтому повторять пока нечего: со второго дня здесь появятся вопросы по навыкам прошлых занятий.
+Это первое занятие, поэтому повторять пока нечего: со второго занятия здесь появятся вопросы по навыкам прошлых занятий.
 
 ## Основной блок
 

@@ -1,0 +1,15 @@
+schema: 1
+runtime: sqlite
+starter: starter
+entry: query.sql
+checks:
+- id: rows1
+  points: 50
+  kind: sql
+  file: test1.yaml
+  public: true
+- id: rows2
+  points: 50
+  kind: sql
+  file: test2.yaml
+  public: true

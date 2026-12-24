@@ -1,0 +1,11 @@
+database: db1.sql
+ordered: true
+expected_rows:
+- - 2
+  - Лев
+  - 2
+  - 0
+- - 5
+  - Сергей
+  - 0
+  - 0

@@ -15,6 +15,13 @@
   --left: 22vw;
   --right: 25vw;
   --size: 18px;
+  --code-bg: #eef2f8;
+  --code-border: #c5d0e3;
+  --sql-kw: #1d4ed8;
+  --sql-fn: #7c3aed;
+  --sql-str: #047857;
+  --sql-num: #b45309;
+  --sql-com: #64748b;
 }
 :root.dark {
   color-scheme: dark;
@@ -27,6 +34,13 @@
   --soft: #213c67;
   --good: #6ee6be;
   --warn: #ffbd83;
+  --code-bg: #0f172a;
+  --code-border: #3b4c6b;
+  --sql-kw: #7cc4ff;
+  --sql-fn: #c4b5fd;
+  --sql-str: #6ee7b7;
+  --sql-num: #fbbf24;
+  --sql-com: #8aa0bd;
 }
 body {
   margin: 0;
@@ -70,14 +84,28 @@ header strong {
   height: calc(100dvh - 64px);
 }
 .split {
+  position: relative;
+  z-index: 3;
   cursor: col-resize;
   background: var(--line);
   border: 2px solid var(--bg);
   border-block: 0;
   touch-action: none;
 }
-.split:hover {
+.split::before {
+  content: "";
+  position: absolute;
+  inset: 0 -8px;
+  cursor: col-resize;
+}
+.split:hover,
+:root.resizing .split:active {
   background: var(--accent);
+}
+:root.resizing,
+:root.resizing * {
+  cursor: col-resize !important;
+  user-select: none !important;
 }
 nav,
 aside,
@@ -321,21 +349,46 @@ dialog img {
   color: var(--warn);
 }
 table {
-  border-collapse: collapse;
+  border-collapse: separate;
+  border-spacing: 0;
   display: block;
-  overflow: auto;
-  font-size: 0.92em;
+  width: max-content;
+  max-width: 100%;
+  overflow-x: auto;
+  margin: 12px 0 18px;
+  font-size: 0.9em;
+  background: var(--card);
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  box-shadow: 0 1px 3px rgba(25, 41, 67, 0.05);
 }
 td,
 th {
-  padding: 7px 10px;
+  padding: 8px 14px;
   text-align: left;
   border-bottom: 1px solid var(--line);
+  border-right: 1px solid var(--line);
   vertical-align: top;
+  font-variant-numeric: tabular-nums;
+}
+td:last-child,
+th:last-child {
+  border-right: none;
 }
 th {
-  color: var(--muted);
+  background: var(--soft);
+  color: var(--text);
+  font-weight: 600;
   white-space: nowrap;
+}
+tbody tr:nth-child(even) td {
+  background: color-mix(in srgb, var(--bg) 55%, var(--card));
+}
+tbody tr:hover td {
+  background: color-mix(in srgb, var(--soft) 45%, var(--card));
+}
+tbody tr:last-child td {
+  border-bottom: none;
 }
 progress {
   width: 100%;
@@ -625,6 +678,45 @@ body.noWrap pre {
 #side label.ai-flag {
   display: flex;
 }
+.ai-chat {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  max-height: 45vh;
+  overflow: auto;
+  padding: 4px 0;
+}
+.ai-msg {
+  max-width: 92%;
+  padding: 8px 10px;
+  border-radius: 10px;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  line-height: 1.45;
+}
+.ai-msg.user {
+  align-self: flex-end;
+  background: var(--accent);
+  color: #fff;
+}
+.ai-msg.bot {
+  align-self: flex-start;
+  background: var(--card);
+  border: 1px solid var(--line);
+}
+.ai-receipt {
+  align-self: flex-start;
+  font-size: 12px;
+  color: var(--muted);
+  line-height: 1.4;
+  overflow-wrap: anywhere;
+}
+.answer-editor {
+  width: 100%;
+  min-height: 12em;
+  resize: vertical;
+  line-height: 1.5;
+}
 .quality-report .card {
   margin: 8px 0;
   padding: 14px;
@@ -661,3 +753,267 @@ body.noWrap pre {
 
 #page:has(.lab-grid) { max-width: none; }
 .whole-editor .workSplit .prompt { max-height: none; resize: none; }
+
+/* === Step 11.2: Программа + барплот компетенций === */
+
+.status-pill {
+  padding: 2px 9px;
+  border-radius: 12px;
+  font-size: 12px;
+  margin-left: auto;
+  background: var(--bg);
+  border: 1px solid var(--line);
+  white-space: nowrap;
+}
+.status-pill.status-done        { color: var(--good); border-color: var(--good); }
+.status-pill.status-in_progress { color: var(--warn); border-color: var(--warn); }
+.status-pill.status-soon        { border-style: dashed; color: var(--muted); }
+.status-pill.status-not_started { color: var(--muted); }
+
+.domain-badge {
+  display: inline-block;
+  padding: 2px 8px;
+  border-radius: 10px;
+  font-size: 12px;
+  background: var(--bg);
+  border: 1px solid var(--line);
+  margin: 2px 4px 2px 0;
+}
+
+/* Полоса чипов дней */
+.day-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+  margin: 10px 0 14px;
+}
+.day-chip {
+  padding: 4px 9px;
+  border-radius: 12px;
+  font-size: 13px;
+  border: 1px solid var(--line);
+  background: var(--card);
+  cursor: pointer;
+}
+.day-chip.status-done        { border-color: var(--good); color: var(--good); }
+.day-chip.status-in_progress { border-color: var(--warn); color: var(--warn); }
+.day-chip.status-soon        { border-style: dashed; opacity: 0.7; }
+.day-chip.status-not_started { opacity: 0.85; }
+.day-chip.active {
+  background: var(--accent);
+  color: white;
+  border-color: var(--accent);
+  opacity: 1;
+}
+
+/* Сегментированный барплот доменов */
+.comp-bars {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin: 14px 0;
+}
+.comp-row {
+  display: grid;
+  grid-template-columns: 175px minmax(0, 1fr) 190px;
+  gap: 10px;
+  align-items: center;
+  font-size: 14px;
+}
+.comp-label {
+  font-weight: 600;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.comp-track {
+  display: flex;
+  height: 26px;
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  overflow: hidden;
+  background: var(--bg);
+}
+.comp-seg {
+  position: relative;
+  height: 100%;
+  cursor: pointer;
+  border-right: 1px solid var(--line);
+  transition: opacity .15s;
+  min-width: 0;
+}
+.comp-seg:last-child { border-right: none; }
+
+/* Скоро-сегмент: пунктирный контур через диагональную штриховку */
+.comp-seg.status-soon {
+  background-image: repeating-linear-gradient(
+    45deg,
+    transparent 0 5px,
+    var(--line) 5px 6px
+  );
+  opacity: 0.85;
+}
+
+/* Внутренние слои: бледный (P) и яркий (M) */
+.comp-seg .comp-p-fill {
+  position: absolute;
+  left: 0; top: 0;
+  height: 100%;
+  background: var(--soft);
+  pointer-events: none;
+}
+.comp-seg .comp-m-fill {
+  position: absolute;
+  left: 0; top: 0;
+  height: 100%;
+  background: var(--accent);
+  opacity: 0.85;
+  pointer-events: none;
+}
+
+.comp-seg.dim    { opacity: 0.25; }
+.comp-seg.dim.status-soon { opacity: 0.15; }
+
+.comp-right {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  font-size: 13px;
+  text-align: right;
+}
+.ck-badge { color: var(--muted); font-size: 12px; }
+
+/* Строка-сводка / тултип */
+.comp-info {
+  margin-top: 8px;
+  padding: 8px 12px;
+  background: var(--card);
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  font-size: 13px;
+  color: var(--text);
+}
+
+@media (max-width: 800px) {
+  .comp-row { grid-template-columns: 1fr; gap: 4px; }
+  .comp-right { flex-direction: row; gap: 12px; text-align: left; }
+}
+.comp-seg.status-soon { outline: 1px dashed var(--muted); outline-offset: -2px; }
+
+#page details details {
+  margin-left: 22px;
+  margin-block: 6px;
+  padding-left: 12px;
+  border-left: 2px solid var(--border, #cbd5e1);
+}
+#page details details > summary {
+  font-size: 0.94em;
+  opacity: 0.92;
+}
+#page details details > table {
+  margin-left: 14px;
+  width: calc(100% - 14px);
+}
+
+.prompt-text {
+  margin: 0 0 8px;
+  white-space: pre-wrap;
+}
+.prompt-text:last-child {
+  margin-bottom: 0;
+}
+.prompt-code {
+  margin: 10px 0;
+  padding: 10px 14px;
+  border-radius: 8px;
+  border: 1px solid var(--line);
+  background: color-mix(in srgb, var(--bg) 75%, var(--card));
+  font-family: ui-monospace, "Cascadia Code", Consolas, monospace;
+  font-size: 0.88em;
+  line-height: 1.5;
+  overflow-x: auto;
+  white-space: pre;
+}
+.prompt-inline {
+  padding: 1px 6px;
+  border-radius: 5px;
+  border: 1px solid var(--line);
+  background: color-mix(in srgb, var(--soft) 55%, var(--card));
+  font-family: ui-monospace, "Cascadia Code", Consolas, monospace;
+  font-size: 0.9em;
+}
+/* === t125u + t123u-B: compact predict field + SQL highlighting + lang badge === */
+
+.answer-short {
+
+  width: 100%;
+
+  min-height: 3.2em;
+
+  resize: vertical;
+
+  line-height: 1.4;
+
+}
+
+#page pre,
+
+.prompt-code {
+
+  background: var(--code-bg);
+
+  border: 1px solid var(--code-border);
+
+}
+
+#page pre[data-lang],
+
+.prompt-code[data-lang] {
+
+  position: relative;
+
+  padding-top: 28px;
+
+}
+
+#page pre[data-lang]::before,
+
+.prompt-code[data-lang]::before {
+
+  content: attr(data-lang);
+
+  position: absolute;
+
+  top: 6px;
+
+  right: 10px;
+
+  padding: 1px 7px;
+
+  border-radius: 999px;
+
+  border: 1px solid var(--code-border);
+
+  background: var(--card);
+
+  color: var(--muted);
+
+  font: 600 10px/1.4 ui-monospace, "Cascadia Code", Consolas, monospace;
+
+  letter-spacing: 0.04em;
+
+  text-transform: uppercase;
+
+  pointer-events: none;
+
+}
+
+.sql-kw { color: var(--sql-kw); font-weight: 600; }
+
+.sql-fn { color: var(--sql-fn); font-weight: 600; }
+
+.sql-str { color: var(--sql-str); }
+
+.sql-num { color: var(--sql-num); }
+
+.sql-com { color: var(--sql-com); font-style: italic; }

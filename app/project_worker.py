@@ -9,6 +9,8 @@ import os
 from pathlib import Path
 import random
 import runpy
+import shutil
+import stat
 import sys
 import tempfile, traceback, time, threading
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
@@ -81,121 +83,136 @@ def matches(actual, expected, rule):
 def execute(req):
     log = BoundedLog()
     result = dict(outputs={}, results={}, feedback={})
-    with redirect_stdout(log), redirect_stderr(log):
-        try:
-            root = Path(tempfile.mkdtemp(dir="/tmp"))
-            os.chdir(root)
-            os.environ["HOME"] = str(root)
-            sys.path.insert(0, str(root))
-            random.seed(req["seed"])
-            for name, source in req["sources"].items():
-                path = root / name
-                path.parent.mkdir(exist_ok=True, parents=True)
-                path.write_text(source, encoding="utf-8")
-            for name, value in req["inputs"].items():
-                path = root / name
-                path.parent.mkdir(exist_ok=True, parents=True)
-                path.write_bytes(base64.b64decode(value))
-                path.chmod(0o444)
-            (root / "out").mkdir(exist_ok=True)
-            request_log = []
-            if req.get("http"):
-                fixture(req["http"], request_log)
-            if req.get("runtime") == "airflow":
-                import subprocess
+    root = None
+    start_dir = os.getcwd()
+    try:
+        with redirect_stdout(log), redirect_stderr(log):
+            try:
+                root = Path(tempfile.mkdtemp())
+                os.chdir(root)
+                os.environ["HOME"] = str(root)
+                sys.path.insert(0, str(root))
+                random.seed(req["seed"])
+                for name, source in req["sources"].items():
+                    path = root / name
+                    path.parent.mkdir(exist_ok=True, parents=True)
+                    path.write_text(source, encoding="utf-8")
+                for name, value in req["inputs"].items():
+                    path = root / name
+                    path.parent.mkdir(exist_ok=True, parents=True)
+                    path.write_bytes(base64.b64decode(value))
+                    path.chmod(0o444)
+                (root / "out").mkdir(exist_ok=True)
+                request_log = []
+                if req.get("http"):
+                    fixture(req["http"], request_log)
+                if req.get("runtime") == "airflow":
+                    import subprocess
 
-                os.environ["AIRFLOW_HOME"] = str(root / "airflow")
-                init = subprocess.run(
-                    [sys.executable, "-m", "airflow", "db", "migrate"],
-                    capture_output=True,
-                    timeout=60,
-                )
-                if init.returncode:
-                    return dict(
-                        infra="Airflow db migrate: "
-                        + init.stderr.decode(errors="replace")[-260:]
+                    os.environ["AIRFLOW_HOME"] = str(root / "airflow")
+                    init = subprocess.run(
+                        [sys.executable, "-m", "airflow", "db", "migrate"],
+                        capture_output=True,
+                        timeout=60,
                     )
-            if req.get("runtime") == "mlflow":
-                os.environ["MLFLOW_TRACKING_URI"] = "sqlite:///" + str(
-                    root / "mlflow.db"
-                )
-            sys.argv = [req["entry"]]
-            scope = runpy.run_path(req["entry"], run_name="__main__")
-            if "workshop" in req:
-                helper = {}
-                exec(compile(req["verifier"], "lab_checks.py", "exec"), helper)
-                result.update(
-                    helper["assess"](req["workshop"], scope, request_log, req["trial"])
-                )
-            if req.get("trial"):
-                result["previews"] = previews(root)
-            for name, rel in req["outputs"].items():
-                path = root / rel
-                if (
-                    path.resolve() != path
-                    or not path.is_file()
-                    or path.stat().st_size > 4194304
-                ):
-                    raise ValueError(f"Недоступен выход {name}")
-                result["outputs"][name] = base64.b64encode(path.read_bytes()).decode()
-            for rule in req["tests"]:
-                cid = rule["id"]
-                test = rule["test"]
-                try:
-                    if rule["kind"] == "io":
-                        f = scope[test["function"]]
-                        count = 0
-                        for case in test["cases"]:
-                            actual = f(*case.get("args", []), **case.get("kwargs", {}))
-                            if matches(
-                                actual, case["expected"], test.get("comparator")
-                            ):
-                                count += 1
-                            elif rule.get("public"):
-                                result["feedback"].setdefault(
-                                    cid,
-                                    f"Вход {case.get('args', [])!r}. Ожидалось {case['expected']!r}, получено {actual!r}"[
-                                        :450
-                                    ],
-                                )
-                        result["results"][cid] = count / len(test["cases"])
-                    elif rule["kind"] == "pytest":
-                        import pytest
-
-                        class Counts:
-                            total = passed = 0
-
-                            def pytest_collection_finish(self, session):
-                                self.total = len(session.items)
-
-                            def pytest_runtest_logreport(self, report):
-                                if report.when == "call" and report.passed:
-                                    self.passed += 1
-
-                        stats = Counts()
-                        file = root / f"_trainer_check_{len(result['results'])}.py"
-                        file.write_text(test, encoding="utf-8")
-                        status = pytest.main(
-                            [str(file), "-q", "-p", "no:cacheprovider"], plugins=[stats]
+                    if init.returncode:
+                        return dict(
+                            infra="Airflow db migrate: "
+                            + init.stderr.decode(errors="replace")[-260:]
                         )
-                        if status not in (0, 1) or not stats.total:
-                            return dict(
-                                infra="pytest не смог собрать проверки. Проверьте зависимости и файлы тестов."
+                if req.get("runtime") == "mlflow":
+                    os.environ["MLFLOW_TRACKING_URI"] = "sqlite:///" + str(
+                        root / "mlflow.db"
+                    )
+                sys.argv = [req["entry"]]
+                scope = runpy.run_path(req["entry"], run_name="__main__")
+                if "workshop" in req:
+                    helper = {}
+                    exec(compile(req["verifier"], "lab_checks.py", "exec"), helper)
+                    result.update(
+                        helper["assess"](req["workshop"], scope, request_log, req["trial"])
+                    )
+                if req.get("trial"):
+                    result["previews"] = previews(root)
+                for name, rel in req["outputs"].items():
+                    path = root / rel
+                    if (
+                        path.resolve() != path
+                        or not path.is_file()
+                        or path.stat().st_size > 4194304
+                    ):
+                        raise ValueError(f"Недоступен выход {name}")
+                    result["outputs"][name] = base64.b64encode(path.read_bytes()).decode()
+                for rule in req["tests"]:
+                    cid = rule["id"]
+                    test = rule["test"]
+                    try:
+                        if rule["kind"] == "io":
+                            f = scope[test["function"]]
+                            count = 0
+                            for case in test["cases"]:
+                                actual = f(*case.get("args", []), **case.get("kwargs", {}))
+                                if matches(
+                                    actual, case["expected"], test.get("comparator")
+                                ):
+                                    count += 1
+                                elif rule.get("public"):
+                                    result["feedback"].setdefault(
+                                        cid,
+                                        f"Вход {case.get('args', [])!r}. Ожидалось {case['expected']!r}, получено {actual!r}"[
+                                            :450
+                                        ],
+                                    )
+                            result["results"][cid] = count / len(test["cases"])
+                        elif rule["kind"] == "pytest":
+                            import pytest
+
+                            class Counts:
+                                total = passed = 0
+
+                                def pytest_collection_finish(self, session):
+                                    self.total = len(session.items)
+
+                                def pytest_runtest_logreport(self, report):
+                                    if report.when == "call" and report.passed:
+                                        self.passed += 1
+
+                            stats = Counts()
+                            file = root / f"_trainer_check_{len(result['results'])}.py"
+                            file.write_text(test, encoding="utf-8")
+                            status = pytest.main(
+                                [str(file), "-q", "-p", "no:cacheprovider"], plugins=[stats]
                             )
-                        result["results"][cid] = (
-                            stats.passed / max(1, stats.total)
-                            if status in (0, 1)
-                            else 0
-                        )
-                        file.unlink(missing_ok=True)
-                except Exception:
-                    result["results"][cid] = 0
-        except BaseException as exc:
-            if req.get("trial"):
-                traceback.print_exc(file=log, limit=8)
-            result["error"] = type(exc).__name__ + ": " + str(exc)[:160]
-    result["log"] = log.getvalue()[-8000:] if req.get("trial") else ""
-    return result
+                            if status not in (0, 1) or not stats.total:
+                                return dict(
+                                    infra="pytest не смог собрать проверки. Проверьте зависимости и файлы тестов."
+                                )
+                            result["results"][cid] = (
+                                stats.passed / max(1, stats.total)
+                                if status in (0, 1)
+                                else 0
+                            )
+                            file.unlink(missing_ok=True)
+                    except Exception:
+                        result["results"][cid] = 0
+            except BaseException as exc:
+                if req.get("trial"):
+                    traceback.print_exc(file=log, limit=8)
+                result["error"] = type(exc).__name__ + ": " + str(exc)[:160]
+        result["log"] = log.getvalue()[-8000:] if req.get("trial") else ""
+        return result
+    finally:
+        if root is not None:
+            try:
+                os.chdir(start_dir)
+                for p in [root, *root.rglob("*")]:
+                    try:
+                        os.chmod(p, stat.S_IWRITE | stat.S_IREAD | (stat.S_IEXEC if p.is_dir() else 0))
+                    except OSError:
+                        pass
+                shutil.rmtree(root, ignore_errors=True)
+            except OSError:
+                pass
 
 
 if __name__ == "__main__":

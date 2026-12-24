@@ -1,0 +1,6 @@
+database: db.sql
+ordered: true
+expected_rows:
+  - [1, 255000]
+  - [3, 240050]
+  - [4, 30000]

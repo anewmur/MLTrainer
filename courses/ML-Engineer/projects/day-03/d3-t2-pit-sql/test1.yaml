@@ -1,0 +1,15 @@
+database: db1.sql
+ordered: true
+expected_rows:
+- - 1
+  - 1
+  - 18.0
+- - 2
+  - 2
+  - 25.0
+- - 3
+  - 0
+  - null
+- - 4
+  - 3
+  - 24.17

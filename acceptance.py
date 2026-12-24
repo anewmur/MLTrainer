@@ -62,7 +62,7 @@ def main():
             "test_step6",
             "test_step7",
             "test_step8",
-            "test_step9","test_livecoding","test_step11",
+            "test_step9","test_livecoding","test_step11","test_step11_2","test_step11_3","test_step11_4","test_step11_5","test_openrouter_balance",
             "-q",
         ),
         ("smoke_test.py",),

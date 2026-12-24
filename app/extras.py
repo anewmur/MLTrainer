@@ -105,7 +105,8 @@ def install(app, database, cached, view, snapshot, db, static, course):
     @app.get("/api/media/{path:path}")
     def media(path: str):
         try:
-            file = projects.local(course, path)
+            prefix = course.name + "/"
+            file = projects.local(course, path[len(prefix):] if path.startswith(prefix) else path)
             if file.suffix.lower() not in MEDIA | {".vtt"} or not file.is_file():
                 raise ValueError
         except (ValueError, OSError):

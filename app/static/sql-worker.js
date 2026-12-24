@@ -41,6 +41,6 @@ onmessage = async ({ data: { query, fixtures } }) => {
     }
     postMessage({ sets });
   } catch (err) {
-    postMessage({ error: err.message });
+    postMessage({ error: (err?.message || String(err)) });
   }
 };

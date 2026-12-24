@@ -1,0 +1,7 @@
+database: db.sql
+ordered: true
+expected_rows:
+  - [30, "B", 2, 1]
+  - [40, "C", 1, 0]
+  - [50, "D", 0, 0]
+  - [60, "D", 0, 0]

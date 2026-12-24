@@ -1,19 +1,25 @@
 "use strict";
 const aiNames = {
   chat: "Вопрос",
-  reference: "Справка",
-  explain: "Объяснение",
-  hint: "Намёк",
-  error: "Разбор ошибки",
-  help: "Вопрос по задаче",
-  example: "Другой пример",
   grade: "Письменный ответ",
 };
 const aiMoney = (x) => (x == null ? "нет данных" : "$" + Number(x).toFixed(6));
+const aiBalance = (x) =>
+  x == null ? "" : "Баланс OpenRouter · $" + Number(x).toFixed(2);
+const aiReceipt = (info) => {
+  const parts = [];
+  if (info.input != null) parts.push("Ввод " + info.input);
+  if (info.output != null) parts.push("вывод " + info.output + " токенов");
+  if (info.cost != null) parts.push(aiMoney(info.cost));
+  const b = aiBalance(info.balance);
+  if (b) parts.push(b);
+  return parts.join(" · ");
+};
 const aiContext = () =>
   practiceContext?.id || (current ? key(current) : sectionId ? "section:" + sectionId : "general");
 const aiDrafts = new Map();
 let aiSeq = 0;
+let aiLastReceipt = null;
 function aiSpend(info) {
   return (
     "За день · " +
@@ -104,7 +110,7 @@ async function reviewQueue() {
     else
       card.append(
         btn("Оспорить", async () => {
-          const reason=await askReason();
+          const reason = await askReason();
           if (reason?.trim()) {
             await api("dispute/" + r.aid, { reason });
             await syncAssessment();
@@ -123,7 +129,7 @@ async function reviewQueue() {
     return card;
   });
   popup(
-    "Письменные ответы",
+    "Проверка ответов",
     el(
       "p",
       "Проверяется только сохранённая версия. Код оценивают тесты. Устные ответы остаются для тренировки с помощником.",
@@ -139,7 +145,7 @@ async function reviewQueue() {
 async function syncAssessment() {
   course = await api("course");
   await refresh();
-  if (active === "control") await controlView(await api("control"));
+  if (controlNow) await controlView(await api("control"));
   else render();
 }
 async function aiPreview(req) {
@@ -157,7 +163,11 @@ async function aiPreview(req) {
       await navigator.clipboard.writeText(
         info.messages.map((x) => x.content).join("\n\n"),
       );
-      if(req.item?.startsWith("livecoding:")&&["hint","error","help","example"].includes(req.kind))await api("livecoding/"+req.item.slice(11)+"/help",{});
+      if (
+        req.item?.startsWith("livecoding:") &&
+        ["hint", "error", "help", "example"].includes(req.kind)
+      )
+        await api("livecoding/" + req.item.slice(11) + "/help", {});
       toast("Текст скопирован");
     }),
   );
@@ -169,8 +179,14 @@ async function aiPreview(req) {
       try {
         const result = await api("ai/send", req);
         if (controlNow) return;
-        if(result.warning) { drawAssistant();
-          return popup("Ответ помощника", el("p", result.warning, "warn"), el("pre", result.reply)); }
+        if (result.warning) {
+          drawAssistant();
+          return popup(
+            "Ответ помощника",
+            el("p", result.warning, "warn"),
+            el("pre", result.reply),
+          );
+        }
         if (grade) await syncAssessment();
         else drawAssistant();
         if (controlNow) return;
@@ -182,6 +198,7 @@ async function aiPreview(req) {
             (result.output ?? "—") +
             " токенов · " +
             aiMoney(result.cost) +
+            (aiBalance(result.balance) ? " · " + aiBalance(result.balance) : "") +
             " · " +
             aiSpend(result),
         );
@@ -224,7 +241,7 @@ async function aiPreview(req) {
     "primary",
   );
   if (info.enabled && !over) controls.prepend(confirmSend);
-  else controls.prepend(btn("Настройки",()=>{modal.close();return navigate("settings")}));
+  else controls.prepend(btn("Настройки", () => { modal.close(); return navigate("settings"); }));
   pane.append(
     el(
       "strong",
@@ -235,7 +252,7 @@ async function aiPreview(req) {
         info.payload.max_tokens +
         " токенов ответа",
     ),
-    el("small",info.endpoint),
+    el("small", info.endpoint),
     el("p", "Оценка с запасом · " + aiMoney(info.cost) + " · " + aiSpend(info)),
     el(
       "p",
@@ -280,145 +297,166 @@ function drawAssistant() {
   const side = $("#side");
   if (controlNow) {
     side.replaceChildren();
+    aiLastReceipt = null;
     return;
   }
   const ctx = aiContext(),
     task = practiceContext || current;
+  const stat = el("small", "Загрузка…");
+  const feed = el("div", null, "ai-chat");
   const question = el("textarea");
   question.id = "question";
-  question.placeholder = "Задай вопрос или выдели фрагмент…";
+  question.placeholder = "Напиши вопрос…";
   question.value = aiDrafts.get(ctx) || "";
   question.oninput = () => aiDrafts.set(ctx, question.value);
-  const stat = el("small", "Локальный предпросмотр");
-  const history = el("div", null, "ai-history");
-  const include = aiFlag("Добавить три последние реплики", false);
-  const attach = aiFlag("Добавить мой текущий ответ", false);
-  const ask = (kind) => {
-    const defaults = {
-      hint: "Дай один намёк.",
-      explain: "Объясни этот фрагмент на примере.",
-      error: "В чём моя ошибка?",
-      example: "Приведи другой пример.",
-      help: "Объясни подход.",
-    };
-    let selected = selection || (!task ? [...page.querySelectorAll("article")].map(x=>x.innerText).join("\n").slice(0,6000) : "");
-    if (kind === "explain" && !selected.trim())
-      throw Error("Сначала выдели фрагмент учебника.");
-    if(practiceContext)selected=task.prompt+"\n"+task.text();
-    else if (attach.flag.checked && task && kind !== "reference") {
+  let sending = false;
+  const send = btn("Отправить", () => sendChat(), "primary");
+  const clear = btn("Очистить диалог", async () => {
+    if (
+      !confirm(
+        "Очистить текст местного диалога? Данные у провайдера и учёт расходов сохранятся.",
+      )
+    )
+      return;
+    await api("ai/clear", { kind: "clear", item: ctx });
+    drawAssistant();
+  });
+  function selectionForChat() {
+    const parts = [];
+    if (practiceContext) {
+      parts.push(practiceContext.prompt + "\n" + practiceContext.text());
+    } else if (task) {
       const a =
         listKey(key(task)).draft ?? JSON.parse(task.state.answer ?? "null");
       if (a != null)
-        selected +=
-          "\nМой ответ\n" +
-          (typeof a === "string" ? a : JSON.stringify(a)).slice(0, 8000);
+        parts.push(
+          "Мой ответ\n" +
+            (typeof a === "string" ? a : JSON.stringify(a)).slice(0, 8000),
+        );
     }
-    return aiPreview({
-      kind,
-      item: task?.id || "",
-      section: sectionId || "",
-      question: question.value.trim() || defaults[kind] || "",
-      selection: selected,
-      include_history: include.flag.checked,
-    });
-  };
+    if (selection && selection.trim())
+      parts.push("Выделенный фрагмент\n" + selection.trim().slice(0, 4000));
+    return parts.join("\n\n").slice(0, 12000);
+  }
+  async function sendChat() {
+    if (sending) return;
+    const text = question.value.trim();
+    if (!text) return;
+    sending = true;
+    send.disabled = true;
+    send.textContent = "Думаю…";
+    stat.textContent = "Отправляю…";
+    try {
+      const result = await api("ai/send", {
+        kind: "chat",
+        item: task?.id || "",
+        section: sectionId || "",
+        question: text,
+        selection: selectionForChat(),
+        include_history: true,
+      });
+      if (controlNow) return;
+      if (result.warning) {
+        popup(
+          "Ответ помощника",
+          el("p", result.warning, "warn"),
+          el("pre", result.reply),
+        );
+      }
+      aiLastReceipt = {
+        input: result.input,
+        output: result.output,
+        cost: result.cost,
+        balance: result.balance,
+      };
+      question.value = "";
+      aiDrafts.set(ctx, "");
+      drawAssistant();
+    } catch (e) {
+      if (!controlNow)
+        popup("Отправка", el("p", e.message, "warn"));
+    } finally {
+      sending = false;
+      send.disabled = false;
+      send.textContent = "Отправить";
+    }
+  }
+  question.addEventListener("keydown", (e) => {
+    if (e.key === "Enter" && !e.shiftKey && !e.isComposing) {
+      e.preventDefault();
+      sendChat();
+    }
+  });
   const title = el(
     "p",
     task ? task.prompt.slice(0, 180) : getSection()?.title || "Общий вопрос",
     "ai-context",
   );
-  const actions = row(btn("Справка", () => ask("reference"), "primary"));
-  if (task)
-    actions.append(
-      btn("Намёк", () => ask("hint")),
-      btn("Ошибка", () => ask("error")),
-      btn("Другой пример", () => ask("example")),
-      btn("По задаче", () => ask("help")),
-    );
-  else
-    actions.prepend(
-      btn("Спросить", () => ask("chat")),
-      btn("Объяснить выделение", () => ask("explain")),
-    );
+  clear.hidden = true;
   side.replaceChildren(
-    el("h2","Помощник"),
+    row(el("h2", "Помощник"), clear),
     stat,
     title,
+    feed,
     question,
-    actions,
-    el(
-      "small",
-      "Справка передаёт только вопрос. Сначала откроется предпросмотр.",
-    ),
-    include.label,
+    row(send),
   );
-  if (task && !practiceContext) {
-    const strength = select([
-      ["75", "Намёк · 0,75"],
-      ["50", "Ошибка · 0,50"],
-      ["25", "Подход · 0,25"],
-      ["0", "Решение · 0"],
-    ]);
-    side.append(
-      attach.label,
-      details(
-        "Справка раскрыла решение?",
-        strength,
-        btn("Учесть помощь", async () => {
-          await api("ai/mark/" + task.id + "/" + strength.value, {});
-          toast("Уровень учтён для следующей сдачи.");
-        }),
-      ),
-      btn("К теории раздела", () => {
-        current = null;
-        selection = "";
-        drawAssistant();
-      }),
-    );
-  }
-  side.append(btn("Письменные ответы", reviewQueue), history);
   api("ai?context=" + encodeURIComponent(ctx))
     .then((cfg) => {
       if (serial !== aiSeq || controlNow) return;
-      stat.textContent =
+      let statText =
         (cfg.enabled ? cfg.model : "Отправка выключена") + " · " + aiSpend(cfg);
-      if (cfg.chats.length)
-        history.append(
-          row(
-            el("h3", "Диалог"),
-            btn("Очистить", async () => {
-              if (
-                !confirm(
-                  "Очистить текст местного диалога? Данные у провайдера и учёт расходов сохранятся.",
-                )
-              )
-                return;
-              await api("ai/clear", { kind: "clear", item: ctx });
-              drawAssistant();
-            }),
+      const bal = aiBalance(cfg.balance);
+      if (bal) statText += " · " + bal;
+      stat.textContent = statText;
+      const chats = [...(cfg.chats || [])]
+        .filter((c) => c.kind !== "grade")
+        .reverse();
+      clear.hidden = !chats.length;
+      feed.replaceChildren();
+      if (!chats.length) {
+        feed.append(
+          el(
+            "small",
+            "Задай вопрос по текущей задаче. Enter — отправить, Shift+Enter — перенос строки.",
+            "muted",
           ),
         );
-      for (const chat of cfg.chats)
-        history.append(
-          box(
-            aiNames[chat.kind],
-            el("strong", chat.question),
-            el(
-              "div",
-              chat.reply ||
-                "Нет подтверждённого ответа. Проверь расход перед повтором.",
-              "ai-answer",
-            ),
-            el(
-              "small",
-              (chat.input ?? "—") +
-                " / " +
-                (chat.output ?? "—") +
-                " токенов · " +
-                aiMoney(chat.cost),
-            ),
+      }
+      const lastIndex = chats.length - 1;
+      chats.forEach((chat, idx) => {
+        feed.append(el("div", chat.question, "ai-msg user"));
+        feed.append(
+          el(
+            "div",
+            chat.reply ||
+              "Нет подтверждённого ответа. Проверь расход перед повтором.",
+            "ai-msg bot",
           ),
         );
+        let info = {
+          input: chat.input,
+          output: chat.output,
+          cost: chat.cost,
+          balance: null,
+        };
+        if (idx === lastIndex) {
+          if (aiLastReceipt) {
+            info = {
+              input: aiLastReceipt.input,
+              output: aiLastReceipt.output,
+              cost: aiLastReceipt.cost,
+              balance: aiLastReceipt.balance,
+            };
+          } else {
+            info.balance = cfg.balance;
+          }
+        }
+        const receipt = aiReceipt(info);
+        if (receipt) feed.append(el("small", receipt, "ai-receipt"));
+      });
+      aiLastReceipt = null;
+      feed.scrollTop = feed.scrollHeight;
     })
     .catch((e) => (stat.textContent = e.message));
 }

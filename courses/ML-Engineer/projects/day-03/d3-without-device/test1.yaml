@@ -1,0 +1,6 @@
+database: db1.sql
+ordered: true
+expected_rows:
+- - 2
+- - 5
+- - 6

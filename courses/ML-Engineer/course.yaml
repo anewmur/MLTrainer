@@ -1,70 +1,415 @@
 schema: 1
 id: ml-engineer
 title: ML Engineer
+domains:
+- id: Python
+  title: Python
+- id: Data Engineering
+  title: SQL, ETL и PySpark
+- id: Classic ML
+  title: Classic ML
+- id: Experimentation
+  title: Experimentation
+- id: Deep Learning & LLM
+  title: Deep Learning & LLM
+- id: Serving & Infra
+  title: Serving & Infra
+- id: MLOps
+  title: MLOps
+- id: Monitoring & Reliability
+  title: Monitoring & Reliability
+- id: ML System Design
+  title: ML System Design
+- id: Project Defense
+  title: Project Defense
 skills:
-  - id: py_internals
-    domain: Python
-    title: "Устройство Python: ссылки, копии, аргументы по умолчанию, контекстные менеджеры, GIL"
-    revision: 1
-    profile:
-      single: {weight: 5, k: 4, h: 1}
-      multi: {weight: 5, k: 3, h: 1}
-      predict: {weight: 15, k: 3, h: 1}
-      code: {weight: 50, k: 2, h: 1}
-      written: {weight: 25, k: 2, h: 1}
-  - id: py_structures
-    domain: Python
-    title: "Структуры данных: хеширование и сложность поиска"
-    revision: 1
-    profile:
-      single: {weight: 5, k: 4, h: 1}
-      multi: {weight: 10, k: 3, h: 1}
-      code: {weight: 85, k: 2, h: 1}
-  - id: numpy_pandas_core
-    domain: Data Engineering
-    title: "NumPy и pandas: view/copy, векторизация, groupby, shift"
-    revision: 1
-    profile:
-      single: {weight: 5, k: 4, h: 1}
-      multi: {weight: 10, k: 3, h: 1}
-      predict: {weight: 30, k: 3, h: 1}
-      code: {weight: 30, k: 2, h: 1}
-      written: {weight: 25, k: 2, h: 1}
-  - id: sklearn_pipelines
-    domain: Classic ML
-    title: "Sklearn Pipeline, ColumnTransformer и защита от утечек"
-    revision: 1
-    profile:
-      single: {weight: 5, k: 4, h: 1}
-      multi: {weight: 10, k: 3, h: 1}
-      predict: {weight: 10, k: 3, h: 1}
-      code: {weight: 25, k: 2, h: 1}
-      written: {weight: 25, k: 2, h: 1}
-      review: {weight: 25, k: 2, h: 1}
-  - id: sql_analytics
-    domain: Data Engineering
-    title: "SQL: оконные функции, скользящие окна, CTE и дедупликация"
-    revision: 1
-    profile:
-      single: {weight: 5, k: 3, h: 1}
-      multi: {weight: 10, k: 2, h: 1}
-      predict: {weight: 20, k: 2, h: 1}
-      code: {weight: 65, k: 3, h: 1}
-  - id: point_in_time_features
-    domain: Data Engineering
-    title: "Временные окна и Point-in-Time джойны без утечек"
-    revision: 1
-    profile:
-      single: {weight: 5, k: 3, h: 1}
-      multi: {weight: 10, k: 2, h: 1}
-      code: {weight: 50, k: 2, h: 1}
-      review: {weight: 35, k: 2, h: 1}
-  - id: etl_elt_pandas
-    domain: Data Engineering
-    title: "ETL/ELT, идемпотентность и обработка больших файлов в pandas"
-    revision: 1
-    profile:
-      single: {weight: 5, k: 3, h: 1}
-      multi: {weight: 10, k: 2, h: 1}
-      code: {weight: 45, k: 2, h: 1}
-      written: {weight: 40, k: 2, h: 1}
+- id: py_internals
+  domain: Python
+  title: 'Устройство Python: ссылки, копии, аргументы по умолчанию, контекстные менеджеры, GIL'
+  revision: 1
+  profile:
+    single:
+      weight: 5
+      k: 4
+      h: 1
+    multi:
+      weight: 5
+      k: 3
+      h: 1
+    predict:
+      weight: 15
+      k: 3
+      h: 1
+    code:
+      weight: 50
+      k: 2
+      h: 1
+    written:
+      weight: 25
+      k: 2
+      h: 1
+- id: py_structures
+  domain: Python
+  title: 'Структуры данных: хеширование и сложность поиска'
+  revision: 1
+  profile:
+    single:
+      weight: 5
+      k: 4
+      h: 1
+    multi:
+      weight: 10
+      k: 3
+      h: 1
+    code:
+      weight: 85
+      k: 2
+      h: 1
+- id: numpy_pandas_core
+  domain: Data Engineering
+  title: 'NumPy и pandas: view/copy, векторизация, groupby, shift'
+  revision: 1
+  profile:
+    single:
+      weight: 5
+      k: 4
+      h: 1
+    multi:
+      weight: 10
+      k: 3
+      h: 1
+    predict:
+      weight: 30
+      k: 3
+      h: 1
+    code:
+      weight: 30
+      k: 2
+      h: 1
+    written:
+      weight: 25
+      k: 2
+      h: 1
+- id: sklearn_pipelines
+  domain: Classic ML
+  title: Sklearn Pipeline, ColumnTransformer и защита от утечек
+  revision: 1
+  profile:
+    single:
+      weight: 5
+      k: 4
+      h: 1
+    multi:
+      weight: 10
+      k: 3
+      h: 1
+    predict:
+      weight: 10
+      k: 3
+      h: 1
+    code:
+      weight: 25
+      k: 2
+      h: 1
+    written:
+      weight: 25
+      k: 2
+      h: 1
+    review:
+      weight: 25
+      k: 2
+      h: 1
+- id: sql_analytics
+  domain: Data Engineering
+  title: 'SQL: базовые запросы, JOIN, агрегации, оконные функции, CTE и дедупликация'
+  revision: 1
+  profile:
+    single:
+      weight: 5
+      k: 3
+      h: 1
+    multi:
+      weight: 10
+      k: 2
+      h: 1
+    predict:
+      weight: 20
+      k: 2
+      h: 1
+    code:
+      weight: 65
+      k: 3
+      h: 1
+- id: point_in_time_features
+  domain: Data Engineering
+  title: Временные окна и Point-in-Time джойны без утечек
+  revision: 1
+  profile:
+    single:
+      weight: 5
+      k: 3
+      h: 1
+    multi:
+      weight: 10
+      k: 2
+      h: 1
+    code:
+      weight: 50
+      k: 2
+      h: 1
+    review:
+      weight: 35
+      k: 2
+      h: 1
+- id: etl_elt_pandas
+  domain: Data Engineering
+  title: ETL/ELT, идемпотентность и обработка больших файлов в pandas
+  revision: 1
+  profile:
+    single:
+      weight: 5
+      k: 3
+      h: 1
+    multi:
+      weight: 10
+      k: 2
+      h: 1
+    code:
+      weight: 45
+      k: 2
+      h: 1
+    written:
+      weight: 40
+      k: 2
+      h: 1
+roadmap:
+- topics:
+  - Устройство Python и GIL
+  - Структуры данных и NumPy
+  - Pandas и Sklearn Pipeline
+  contributions:
+    Python: 100
+    Data Engineering: 15
+    Classic ML: 15
+  chapter_id: python-01
+  order: 1
+  title: Python, NumPy, pandas и Sklearn
+  planned_minutes: 300
+  skills:
+  - py_internals
+  - py_structures
+  - numpy_pandas_core
+  - sklearn_pipelines
+- topics:
+  - 'Базовый SQL: AS, WITH, INNER/LEFT JOIN, GROUP BY, COUNT, HAVING'
+  - ETL/ELT, идемпотентность, атомарность и большие файлы в pandas
+  contributions:
+    Data Engineering: 25
+  chapter_id: data-02
+  order: 2
+  title: Базовый SQL, ETL/ELT и большие файлы в pandas
+  planned_minutes: 300
+  skills:
+  - sql_analytics
+  - etl_elt_pandas
+- topics:
+  - 'Продвинутый SQL и оконные функции: ROW_NUMBER, RANK, ROWS/RANGE, LAG/LEAD, индексы'
+  - 'Временные окна и Point-in-Time джойны: event_time, available_time, merge_asof'
+  contributions:
+    Data Engineering: 25
+  chapter_id: sql-adv-03
+  order: 3
+  title: Продвинутый SQL, оконные функции и Point-in-Time джойны
+  planned_minutes: 300
+  skills:
+  - sql_analytics
+  - point_in_time_features
+- topics:
+  - Линейные модели и L1/L2-регуляризация
+  - Bias–variance tradeoff
+  - Архитектура Spark, Driver/Executors, Lazy Evaluation
+  contributions:
+    Classic ML: 35
+    Data Engineering: 15
+  chapter_id: ml-spark-04
+  order: 4
+  title: Линейные модели, Bias–Variance и основы PySpark
+  planned_minutes: 300
+  skills:
+  - linear_models
+  - bias_variance
+  - spark_arch
+- topics:
+  - Решающие деревья и Random Forest
+  - Градиентный бустинг
+  - 'A/B-тесты: гипотезы, α/β, мощность, MDE, p-value'
+  contributions:
+    Classic ML: 30
+    Experimentation: 50
+  chapter_id: trees-ab-05
+  order: 5
+  title: Деревья, бустинг и базовые A/B-тесты
+  planned_minutes: 300
+  skills:
+  - trees
+  - boosting
+  - ab_tests
+- topics:
+  - Narrow vs Wide transformations
+  - Shuffle, repartition/coalesce, Broadcast Join, data skew
+  - Pandas UDF
+  contributions:
+    Data Engineering: 20
+  chapter_id: spark-dl-06
+  order: 6
+  title: Трансформации и оптимизация PySpark
+  planned_minutes: 300
+  skills:
+  - spark_opt
+- topics:
+  - PyTorch Dataset/DataLoader, autograd, train/eval
+  - BatchNorm и Dropout
+  contributions:
+    Deep Learning & LLM: 35
+  chapter_id: dl-core-07
+  order: 7
+  title: Основы PyTorch Core
+  planned_minutes: 240
+  skills:
+  - pytorch_core
+- topics:
+  - Baseline при дисбалансе, порог на val, калибровка, Ranking
+  - Квантили, ECDF, бутстрэп, SRM, peeking
+  - AdamW, LayerNorm, gradient accumulation, отладка обучения
+  contributions:
+    Classic ML: 20
+    Experimentation: 50
+    Deep Learning & LLM: 20
+  chapter_id: metrics-dl-08
+  order: 8
+  title: Метрики, квантили/ECDF/бутстрэп и отладка DL
+  planned_minutes: 300
+  skills:
+  - metrics
+  - distributions
+  - dl_debug
+- topics:
+  - Токенизация, эмбеддинги, Self-Attention, KV-cache
+  - 'Docker: слои, кэш, multi-stage, .dockerignore, non-root'
+  - Docker Compose
+  contributions:
+    Deep Learning & LLM: 25
+    Serving & Infra: 35
+  chapter_id: llm-docker-09
+  order: 9
+  title: Transformer/NLP и Docker для ML
+  planned_minutes: 300
+  skills:
+  - transformers_nlp
+  - docker
+- topics:
+  - FastAPI, Pydantic, lifespan, sync vs async, воркеры
+  - MLflow Tracking, Artifacts, Model Registry
+  contributions:
+    Serving & Infra: 35
+    MLOps: 35
+  chapter_id: serving-mlflow-10
+  order: 10
+  title: FastAPI Serving и MLflow
+  planned_minutes: 300
+  skills:
+  - fastapi_serving
+  - mlflow
+- topics:
+  - Архитектура и раздельная оценка RAG
+  - LoRA и квантизация
+  - Git + DVC, Optuna, фиксация окружения
+  contributions:
+    Deep Learning & LLM: 20
+    MLOps: 25
+  chapter_id: rag-mlops-11
+  order: 11
+  title: Оценка RAG (опц. LoRA) и воспроизводимость
+  planned_minutes: 300
+  skills:
+  - rag_eval
+  - lora
+  - reproducibility
+- topics:
+  - gRPC, очереди, dynamic batching
+  - 'Kubernetes: Pod, Deployment, Probes, HPA, zero-downtime'
+  - 'Airflow: DAG, XCom, retries, logical_date, backfill, catchup'
+  contributions:
+    Serving & Infra: 30
+    MLOps: 25
+  chapter_id: k8s-airflow-12
+  order: 12
+  title: Production Serving (опц. K8s) и Airflow
+  planned_minutes: 300
+  skills:
+  - grpc_k8s
+  - airflow
+- topics:
+  - CI/CD/CT, data validation, model quality gates
+  - Data vs Concept Drift, PSI, KS, отложенные метки
+  - Training-serving skew
+  contributions:
+    MLOps: 15
+    Monitoring & Reliability: 50
+  chapter_id: cicd-drift-13
+  order: 13
+  title: CI/CD/CT и мониторинг дрейфа
+  planned_minutes: 300
+  skills:
+  - cicd_ct
+  - drift
+- topics:
+  - latency p95/p99, Canary/Shadow/Blue-Green, откаты
+  - Разбор инцидентов, A/B-прогон фичей, ревью кода ИИ
+  - 'Фреймворк MLSD: требования, SLA, latency/throughput, baseline'
+  contributions:
+    Monitoring & Reliability: 50
+    ML System Design: 25
+  chapter_id: incidents-mlsd-14
+  order: 14
+  title: Инциденты, AI-code review и основы ML System Design
+  planned_minutes: 300
+  skills:
+  - incidents
+  - mlsd
+- topics:
+  - Offline/Online Feature Store, point-in-time
+  - Масштабирование и отказоустойчивость
+  - Кейс антифрода/рекомендаций
+  contributions:
+    ML System Design: 45
+  chapter_id: mlsd-defense-15
+  order: 15
+  title: Feature Store, масштабирование и кейсы MLSD
+  planned_minutes: 300
+  skills:
+  - feature_store
+- topics:
+  - Защита проекта прогнозирования добычи
+  contributions:
+    Project Defense: 50
+  chapter_id: project-defense-16
+  order: 16
+  title: Защита проекта прогнозирования добычи
+  planned_minutes: 180
+  skills:
+  - defense_project1
+- topics:
+  - Защита балансировщика задач
+  - Сквозной кейс MLSD
+  - Итоговое письменное/кодовое пробное интервью
+  contributions:
+    Project Defense: 50
+    ML System Design: 30
+  chapter_id: final-interview-17
+  order: 17
+  title: Защита проекта 2 и итоговое пробное интервью
+  planned_minutes: 300
+  skills:
+  - defense_project2
+  - final_interview

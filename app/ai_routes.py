@@ -38,11 +38,10 @@ def install(app, database, cached, available, Question, Note, view):
                     (context,),
                 )
             ]
-            return dict(
-                **ai.settings(conn),
-                **spending(conn),
-                chats=chats,
-            )
+            cfg = ai.settings(conn)
+            day = spending(conn)
+        bal = llm.balance(cfg["endpoint"]) if cfg["enabled"] else None
+        return dict(**cfg, **day, chats=chats, balance=bal)
 
     @app.post("/api/ai/settings")
     def configure(cfg: ai.Config):
@@ -241,13 +240,14 @@ def install(app, database, cached, available, Question, Note, view):
                     failure = HTTPException(
                         409, "Начат контроль. Результат доступен после его завершения."
                     )
+            bal = llm.balance(cfg["endpoint"], fresh=True)
             if failure and req.kind == "grade" and raw_reply and not control_started:
                 return dict(reply=raw_reply, warning="Оценка не принята. " + str(failure.detail),
-                            input=inp, output=out, cost=amount, review=None, **day)
+                            input=inp, output=out, cost=amount, review=None, balance=bal, **day)
             if failure:
                 raise failure
             return dict(
-                reply=reply, input=inp, output=out, cost=amount, review=result, **day
+                reply=reply, input=inp, output=out, cost=amount, review=result, balance=bal, **day
             )
         finally:
             lock.release()

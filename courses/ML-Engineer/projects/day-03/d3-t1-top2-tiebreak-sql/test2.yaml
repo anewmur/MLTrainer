@@ -1,0 +1,11 @@
+database: db2.sql
+ordered: true
+expected_rows:
+- - 10
+  - 10000
+  - 2
+  - 9
+- - 30
+  - 12000
+  - 1
+  - 3

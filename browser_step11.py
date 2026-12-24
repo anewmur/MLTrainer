@@ -28,8 +28,6 @@ with tempfile.TemporaryDirectory() as tmp:
             title=next(p["title"] for p in first["problems"] if p["id"]==pid)
             click(title)
             page.locator("#page .cm-editor").wait_for()
-            click("Подсказка")
-            click("Закрыть")
             click("← К задачам")
             page.locator("#toc .topic").first.click()
             page.locator("#page .cm-editor").wait_for()

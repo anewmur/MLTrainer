@@ -1,5 +1,6 @@
 from contextlib import closing, contextmanager
 from pathlib import Path
+import base64
 import json
 import hashlib
 import os
@@ -48,9 +49,7 @@ async def lifespan(app):
     shutdown()
 
 
-import tomllib as _tomllib
-APP_VERSION = _tomllib.loads((Path(__file__).resolve().parent.parent / "pyproject.toml").read_text(encoding="utf-8"))["project"]["version"]
-app = FastAPI(lifespan=lifespan, version=APP_VERSION)
+app = FastAPI(lifespan=lifespan)
 SESSION_TOKEN = secrets.token_urlsafe(32)
 POOLS = {"learn", "practice", "control"}
 TASK_TYPES = {
@@ -542,6 +541,100 @@ def snapshot(trace=None, scope=""):
                 f"{path.name} — planned_minutes расходится с суммой блоков"
             )
         days.append(day)
+    domains = []
+    if "domains" in course:
+        raw_domains = course["domains"]
+        if not isinstance(raw_domains, list):
+            raise ValueError("domains должен быть списком")
+        seen_domains = set()
+        for node in raw_domains:
+            if not isinstance(node, dict):
+                raise ValueError("domain должен быть объектом")
+            did = require_text(node, "id")
+            title = require_text(node, "title")
+            if did in seen_domains:
+                raise ValueError(f"Повторный domain {did}")
+            seen_domains.add(did)
+            domains.append({"id": did, "title": title})
+
+    roadmap = None
+    if "roadmap" in course:
+        raw = course["roadmap"]
+        if not isinstance(raw, list):
+            raise ValueError("roadmap должен быть списком")
+        day_ids = {d["id"] for d in days}
+        roadmap = []
+        seen_chapters = set()
+        for index, node in enumerate(raw, 1):
+            if not isinstance(node, dict):
+                raise ValueError(f"roadmap[{index}] должен быть объектом")
+            chapter_id = require_text(node, "chapter_id")
+            if chapter_id in seen_chapters:
+                raise ValueError(f"Повторный chapter_id {chapter_id}")
+            seen_chapters.add(chapter_id)
+            if type(node.get("order")) is not int or node["order"] < 1:
+                raise ValueError("roadmap.order должен быть положительным целым")
+            title = require_text(node, "title")
+            planned = node.get("planned_minutes", 0)
+            if type(planned) is not int or planned < 0:
+                raise ValueError(
+                    "roadmap.planned_minutes должен быть неотрицательным целым"
+                )
+            topics = node.get("topics", [])
+            if not isinstance(topics, list) or any(
+                not isinstance(x, str) or not x.strip() for x in topics
+            ):
+                raise ValueError("roadmap.topics должен быть списком непустых строк")
+            skills_list = node.get("skills", [])
+            if not isinstance(skills_list, list) or any(
+                not isinstance(x, str) or not x.strip() for x in skills_list
+            ):
+                raise ValueError("roadmap.skills должен быть списком строк")
+            contributions = node.get("contributions", {})
+            if not isinstance(contributions, dict):
+                raise ValueError("roadmap.contributions должен быть объектом")
+            clean_contributions = {}
+            for dname, weight in contributions.items():
+                if not isinstance(dname, str) or not dname:
+                    raise ValueError("Некорректный домен в contributions")
+                if type(weight) is not int or weight < 0:
+                    raise ValueError(
+                        "Вес contributions должен быть неотрицательным целым"
+                    )
+                clean_contributions[dname] = weight
+            if domains and any(
+                key not in {d["id"] for d in domains}
+                for key in clean_contributions
+            ):
+                raise ValueError(f"{chapter_id} — неизвестный домен в contributions")
+            if chapter_id in day_ids:
+                for sid in skills_list:
+                    if sid not in skills:
+                        raise ValueError(
+                            f"{chapter_id} — неизвестный навык {sid} в roadmap.skills"
+                        )
+            roadmap.append(
+                dict(
+                    chapter_id=chapter_id,
+                    order=node["order"],
+                    title=title,
+                    planned_minutes=planned,
+                    topics=topics,
+                    skills=skills_list,
+                    contributions=clean_contributions,
+                )
+            )
+        if domains:
+            sums = {d["id"]: 0 for d in domains}
+            for item in roadmap:
+                for did, weight in item["contributions"].items():
+                    if did in sums:
+                        sums[did] += weight
+            for did, total in sums.items():
+                if total != 100:
+                    raise ValueError(
+                        f"Сумма contributions для домена {did} должна быть 100 (сейчас {total})"
+                    )
     elements = {
         b["id"]: b
         for d in days
@@ -606,6 +699,8 @@ def snapshot(trace=None, scope=""):
         "tasks": tasks,
         "slots": slots,
         "skills": skills,
+        "domains": domains,
+        "roadmap": roadmap,
     }
 
 
@@ -621,7 +716,7 @@ def cached(conn):
             re.fullmatch(re.escape(day["id"]) + r"-(live|review|main|final)-[0-9]+", section["id"])
             for day in saved["days"] if "skills" in day for section in day["sections"]
         )
-        if not old_ids:
+        if not old_ids and "domains" in saved and "roadmap" in saved:
             _course_cache[DB] = saved
             return saved
     try:
@@ -801,10 +896,6 @@ def view(conn, data):
         for source_section in source_day["sections"]:
             section = {**source_section, "blocks": []}
             day["sections"].append(section)
-            if due and section.get("part") in ("main","final"):
-                section.update(locked=True,progress=0)
-                minutes += section["minutes_total"]
-                continue
             section_done = 0
             for source_block in source_section["blocks"] + extra.get(section["id"], []):
                 previous_done = done_minutes
@@ -1071,6 +1162,81 @@ def submit(item_id: str, submission: Submission):
         return view(conn,data)
 
 
+@app.post("/api/item/{item_id}/recheck-predict")
+def recheck_predict(item_id: str):
+    with database() as conn:
+        extras.available(conn)
+        data = cached(conn)
+        guard(conn, data, item_id)
+        task = data["tasks"].get(item_id)
+        if not task or task["pool"] != "practice" or task["type"] != "predict":
+            return {
+                "ok": False,
+                "strict_score": 0,
+                "llm_score": 0,
+                "kind": "wrong",
+                "note": "Допроверка доступна только для практических заданий predict.",
+                "fallback": True,
+            }
+        key = task_key(task)
+        attempt = conn.execute(
+            "SELECT id, answer, score FROM attempts WHERE item=? AND mode='practice' ORDER BY id DESC LIMIT 1",
+            (key,),
+        ).fetchone()
+        if not attempt:
+            return {
+                "ok": False,
+                "strict_score": 0,
+                "llm_score": 0,
+                "kind": "wrong",
+                "note": "Сначала отправьте ответ на проверку.",
+                "fallback": True,
+            }
+        strict_attempt_id, raw_answer, strict_score = attempt
+        if strict_score != 0:
+            return {
+                "ok": True,
+                "strict_score": strict_score,
+                "llm_score": strict_score,
+                "kind": "format",
+                "note": "Ответ уже засчитан.",
+                "fallback": False,
+                "course": view(conn, data),
+            }
+        user_answer = json.loads(raw_answer)
+        res = assistant_api.recheck_predict(conn, task, user_answer)
+        entry = conn.execute("SELECT payload FROM notes WHERE item=?", (key,)).fetchone()
+        note_payload = json.loads(entry[0]) if entry else {}
+        note_payload["predict_recheck"] = {
+            "strict_attempt_id": strict_attempt_id,
+            "strict_score": 0,
+            "llm_score": res["score"],
+            "kind": res["kind"],
+            "note": res["note"],
+            "fallback": res["fallback"],
+            "answer": user_answer,
+        }
+        conn.execute(
+            "INSERT OR REPLACE INTO notes VALUES(?,?)",
+            (key, json.dumps(note_payload, ensure_ascii=False)),
+        )
+        if res["score"] == 1 and not res["fallback"]:
+            study.record(conn, data, task, user_answer, 1)
+            conn.execute(
+                "INSERT OR REPLACE INTO progress VALUES (?, ?, ?, ?)",
+                (key, json.dumps(user_answer, ensure_ascii=False), 1, 1),
+            )
+        return {
+            "ok": not res["fallback"],
+            "strict_score": 0,
+            "llm_score": res["score"],
+            "kind": res["kind"],
+            "note": res["note"],
+            "fallback": res["fallback"],
+            "course": view(conn, data),
+        }
+
+
 @app.post("/api/variants/{item_id}/{issue_id}/{action}")
 def change_variant(item_id: str, issue_id: int, action: str):
     with database() as conn:
@@ -1106,9 +1272,8 @@ def control_overview():
 
 
 def guard(conn,data,item):
-    if any(b.get("fixed")==item for d in data["days"] for s in d["sections"]
-           if s.get("part") in ("main","final") for b in s["blocks"]) and exam.draw(conn,data,exam.Plan(),0):
-        raise HTTPException(409,"Сначала пройдите отложенный контроль")
+    # Delayed control lives in the separate "Контроль" tab and no longer blocks lessons.
+    return
 
 
 def get_code_task(conn, item_id, revision, issue_id=None):
@@ -1181,20 +1346,40 @@ def trial(item_id: str, submission: CodeSubmission):
     return run_trial(task, submission.answer)
 
 
-def run_trial(task, answer):
-    project = task.get(
-        "project",
-        dict(
+def run_trial(task, answer, local=False):
+    if "project" in task:
+        project = task["project"]
+    else:
+        assets, inputs = {}, {}
+        task_id = task.get("id", "")
+        data_root = (COURSE / "data").resolve()
+        if task_id and re.fullmatch(r"[A-Za-z0-9._-]+", task_id):
+            data_dir = COURSE / "data" / task_id
+            if (
+                data_dir.is_dir()
+                and not data_dir.is_symlink()
+                and data_dir.resolve().is_relative_to(data_root)
+            ):
+                for p in sorted(data_dir.iterdir()):
+                    if (
+                        p.is_file()
+                        and not p.is_symlink()
+                        and p.resolve().is_relative_to(data_root)
+                    ):
+                        key = str(len(inputs))
+                        assets[key] = base64.b64encode(p.read_bytes()).decode()
+                        inputs[p.name] = f"asset.{key}"
+        project = dict(
             initial={"main.py": ""},
-            stages=[dict(id="main", entry="main.py", inputs={}, outputs={})],
+            assets=assets,
+            stages=[dict(id="main", entry="main.py", inputs=inputs, outputs={})],
             checks=[dict(id="trial", points=100, kind="io", stage="main")],
             timeout=30,
             runtime="python",
             seed=0,
-        ),
-    )
+        )
     answer = answer if "project" in task else json.dumps({"main.py": answer})
-    return projects.run(project, answer, trial=True)
+    return projects.run(project, answer, trial=True, local=local)
 
 
 @app.post("/api/cancel")

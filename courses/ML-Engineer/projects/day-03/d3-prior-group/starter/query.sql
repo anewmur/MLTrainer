@@ -1,0 +1,3 @@
+SELECT reading_id, SUM(value) OVER (PARTITION BY device_id ORDER BY measured_at
+ RANGE BETWEEN UNBOUNDED PRECEDING AND CURRENT ROW EXCLUDE CURRENT ROW) AS prior_sum
+FROM readings ORDER BY reading_id;

@@ -1,0 +1,9 @@
+database: db1.sql
+ordered: true
+expected_rows:
+- - 10
+  - Ирина
+- - 20
+  - Григорий
+- - 30
+  - Вера

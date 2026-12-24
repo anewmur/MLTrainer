@@ -4,14 +4,16 @@ import ctypes as ct
 from ctypes import wintypes as w
 import http.client
 import json
+import math
 import os
 import re
 import threading
 import socket
+import time
 from fastapi import HTTPException
 
 TARGET = "MLTrainer/LLM/v1"
-TIMEOUT = 90
+TIMEOUT = 150
 TIMEOUT_NOTE = (
     "Ответ не получен вовремя. Возможно списание. Автоматического повтора не будет."
 )
@@ -175,3 +177,104 @@ def chat(payload, enabled):
     except (IndexError, KeyError, TypeError):
         text = ""
     return text, usage
+
+
+_balance_lock = threading.Lock()
+_balance_cache = {}
+BALANCE_TTL = 30.0
+BALANCE_TIMEOUT = 8
+
+
+def _openrouter_host(endpoint):
+    try:
+        host = urlsplit(str(endpoint)).hostname or ""
+    except Exception:
+        return False
+    host = host.lower()
+    return host == "openrouter.ai" or host.endswith(".openrouter.ai")
+
+
+def _balance_key():
+    key = os.getenv("MLTRAINER_API_KEY") or ""
+    if not key and os.name == "nt":
+        try:
+            key = vault("read") or ""
+        except Exception:
+            key = ""
+    return str(key).strip()
+
+
+def _number(x):
+    return isinstance(x, (int, float)) and not isinstance(x, bool) and math.isfinite(x)
+
+
+def _fetch_json(host, path, key, timeout):
+    conn = http.client.HTTPSConnection(host, timeout=timeout)
+    try:
+        conn.request(
+            "GET",
+            path,
+            headers={
+                "Authorization": "Bearer " + key,
+                "Accept": "application/json",
+            },
+        )
+        response = conn.getresponse()
+        if response.status != 200:
+            return None
+        raw = response.read(1024 * 1024 + 1)
+        if len(raw) > 1024 * 1024:
+            return None
+        decoded = json.loads(raw)
+        return decoded if isinstance(decoded, dict) else None
+    finally:
+        try:
+            conn.close()
+        except Exception:
+            pass
+
+
+def _fetch_balance(key, timeout):
+    credits = _fetch_json("openrouter.ai", "/api/v1/credits", key, timeout)
+    if isinstance(credits, dict):
+        data = credits.get("data")
+        if isinstance(data, dict):
+            tc = data.get("total_credits")
+            tu = data.get("total_usage")
+            if _number(tc) and _number(tu):
+                return float(tc) - float(tu)
+    keydata = _fetch_json("openrouter.ai", "/api/v1/key", key, timeout)
+    if isinstance(keydata, dict):
+        data = keydata.get("data")
+        if isinstance(data, dict):
+            lr = data.get("limit_remaining")
+            if lr is None:
+                return None
+            if _number(lr):
+                return float(lr)
+    return None
+
+
+def balance(endpoint, fresh=False, timeout=BALANCE_TIMEOUT):
+    try:
+        if not _openrouter_host(endpoint):
+            return None
+        key = _balance_key()
+        if not key:
+            return None
+        now = time.monotonic()
+        if not fresh:
+            with _balance_lock:
+                cached = _balance_cache.get(endpoint)
+                if cached and now - cached[0] < BALANCE_TTL:
+                    return cached[1]
+        value = _fetch_balance(key, timeout)
+        if value is not None:
+            value = round(value, 4)
+        else:
+            value = None
+        with _balance_lock:
+            _balance_cache[endpoint] = (time.monotonic(), value)
+        return value
+    except Exception:
+        return None

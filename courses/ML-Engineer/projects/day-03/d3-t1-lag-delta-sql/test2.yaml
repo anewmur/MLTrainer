@@ -1,0 +1,23 @@
+database: db2.sql
+ordered: true
+expected_rows:
+- - 11
+  - 1
+  - null
+  - null
+- - 14
+  - 1
+  - -5.25
+  - 5.25
+- - 15
+  - 1
+  - 0.0
+  - 2.5
+- - 98
+  - 11
+  - null
+  - null
+- - 99
+  - 11
+  - 3.0
+  - 2.0

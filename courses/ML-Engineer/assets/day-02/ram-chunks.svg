@@ -1,0 +1,12 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 960 280" font-family="DejaVu Sans,sans-serif" font-size="21"><rect width="960" height="280" rx="18" fill="#11253c"/>
+<text x="34" y="46" font-weight="bold" fill="#fff">Что остаётся после обработки</text>
+<rect x="30" y="70" width="415" height="53" rx="9" fill="#d9ebff"/><text x="44" y="104" fill="#142639">Список всех порций</text>
+<rect x="487" y="70" width="443" height="53" rx="9" fill="#acedd9"/><text x="501" y="104" fill="#142639">Все прочитанные строки</text>
+<text x="455" y="104" fill="white">→</text>
+<rect x="30" y="137" width="415" height="53" rx="9" fill="#d9ebff"/><text x="44" y="171" fill="#142639">Одна сумма</text>
+<rect x="487" y="137" width="443" height="53" rx="9" fill="#acedd9"/><text x="501" y="171" fill="#142639">Текущая порция и итог</text>
+<text x="455" y="171" fill="white">→</text>
+<rect x="30" y="204" width="415" height="53" rx="9" fill="#d9ebff"/><text x="44" y="238" fill="#142639">Суммы по ключам</text>
+<rect x="487" y="204" width="443" height="53" rx="9" fill="#acedd9"/><text x="501" y="238" fill="#142639">Порция и данные всех групп</text>
+<text x="455" y="238" fill="white">→</text>
+</svg>

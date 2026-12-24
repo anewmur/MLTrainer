@@ -1,0 +1,7 @@
+CREATE TABLE followup(prediction_id INTEGER PRIMARY KEY, t0 INTEGER NOT NULL, observed_until INTEGER NOT NULL, first_hit_day INTEGER);
+
+INSERT INTO followup VALUES
+(1,100,120,NULL),
+(2,100,120,118),
+(3,100,130,NULL),
+(4,100,130,130);

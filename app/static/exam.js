@@ -203,6 +203,10 @@ function takeExam(run) {
       );
     } else {
       const area = el("textarea");
+      if (q.type === "predict") {
+        area.className = "answer-short";
+        area.rows = 2;
+      }
       area.value = q.answer || "";
       area.placeholder = "Твой ответ";
       area.oninput = () => change(area.value);

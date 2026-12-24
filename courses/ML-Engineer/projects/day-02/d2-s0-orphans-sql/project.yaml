@@ -1,0 +1,17 @@
+schema: 1
+runtime: sqlite
+starter: starter
+entry: query.sql
+checks:
+- id: set1
+  kind: sql
+  points: 50
+  public: true
+  file: test1.yaml
+  title: Набор 1
+- id: set2
+  kind: sql
+  points: 50
+  public: true
+  file: test2.yaml
+  title: Набор 2

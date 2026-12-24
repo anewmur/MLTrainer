@@ -1,0 +1,15 @@
+CREATE TABLE predictions(prediction_id INTEGER PRIMARY KEY, device_id INTEGER NOT NULL, pred_time TEXT NOT NULL);
+CREATE TABLE readings(reading_id INTEGER PRIMARY KEY, device_id INTEGER NOT NULL, measured_at TEXT NOT NULL, value REAL);
+
+INSERT INTO predictions VALUES
+(10,1,'2025-11-01 10:00'),
+(11,1,'2025-11-01 10:02'),
+(12,2,'2025-11-01 10:05');
+
+INSERT INTO readings VALUES
+(1,1,'2025-11-01 09:59',NULL),
+(2,1,'2025-11-01 10:00',10.0),
+(3,1,'2025-11-01 10:01',0.0),
+(4,1,'2025-11-01 10:02',50.0),
+(5,2,'2025-11-01 10:01',NULL);
+INSERT INTO predictions VALUES(13,999,'2025-11-01 10:02');

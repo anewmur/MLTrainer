@@ -24,18 +24,16 @@ function toc(){
     }
     const plan=s.part==="live" && sessionPlan?.day_id===day.id ? sessionPlan:null;
     const value=plan?100*plan.solved/(plan.problem_ids.length||1):s.progress;
-    const required=s.part==="review"&&course.due;
-    const mark=required||s.locked?"🔒":value===100?"✅":value?"🟡":"⬜";
-    const label=mark+" "+s.title+(plan?" ("+plan.solved+"/"+plan.problem_ids.length+")":"")+(required?" · Требуется контроль":"");
+    const mark=value===100?"✅":value?"🟡":"⬜";
+    const label=mark+" "+s.title+(plan?" ("+plan.solved+"/"+plan.problem_ids.length+")":"");
     const link=btn(label,()=>jump(s.id),s.id===sectionId&&active==="lesson"?"active":"");
     if(s.part==="main")link.classList.add("topic");
-    if(required)link.classList.add("warn");
     tree.append(link);
   }
 }
 function routeBar(day,s){
   const route=el("div",null,"route");
-  for(const x of day.sections)route.append(btn(x.locked?"🔒 "+x.title:x.title,()=>jump(x.id),x===s?"active":""));
+  for(const x of day.sections)route.append(btn(x.title,()=>jump(x.id),x===s?"active":""));
   page.append(route,el("h1",s.title));
 }
 function adjacent(direction){
@@ -62,13 +60,36 @@ async function startExam(count){
   tickFlush();
   await controlView({session:await api("exam/start",{count})});
 }
+function failedItems(){
+  return new Set(state.history.filter(h=>!h.pending&&h.score<1).map(h=>h.item));
+}
 function reviewSection(){
-  if(course.due)page.append(box("🔒 Требуется контроль",btn("Пройти контроль · "+course.due,()=>startExam(course.due),"primary")));
-  else page.append(el("p","Обязательного контроля сейчас нет."));
-  const failed=new Set(state.history.filter(h=>!h.pending&&h.score<1).map(h=>h.item));
-  for(const {t,s} of taskNames())if(failed.has(key(t))&&s!==getSection())
+  const failed=failedItems();
+  const past=new Set(course.days.filter(d=>d.order<currentDay().order).flatMap(d=>d.sections.map(s=>s.id)));
+  const items=taskNames().filter(({t,s})=>past.has(s.id)&&failed.has(key(t)));
+  if(!items.length){
+    page.append(el("p","Ошибок из прошлых занятий пока нет — можно переходить к теме."));
+    return;
+  }
+  for(const {t} of items)
     page.append(details("Повторить · "+t.prompt.slice(0,70),card(t)));
+}
+function controlTab(){
+  page.append(el("h1","Контроль"));
+  if(course.due)page.append(box("Отложенный контроль · "+course.due+" задач",btn("Пройти контроль · "+course.due,()=>startExam(course.due),"primary")));
+  else page.append(el("p","Отложенного контроля сейчас нет."));
   practicePanel();
+}
+function finalReviewBlock(){
+  const sec=getSection(), failed=failedItems();
+  const items=currentDay().sections.filter(s=>s!==sec)
+    .flatMap(s=>s.blocks.flatMap(b=>b.tasks||[]))
+    .filter(t=>failed.has(key(t)));
+  const wrap=el("section");
+  wrap.append(el("h3","Ошибки текущего занятия"));
+  if(!items.length){wrap.append(el("p","Ошибок в текущем занятии нет — переходи к итоговому тесту и задаче."));page.append(wrap);return;}
+  for(const t of items)wrap.append(details("Разобрать · "+t.prompt.slice(0,70),card(t)));
+  page.append(wrap);
 }
 async function dayReport(){
   await tickFlush(); await flushNotes();
@@ -88,8 +109,10 @@ function askReason(){
 }
 function stats(){
   page.append(el("h1","Прогресс"),el("p","M — освоение · D — покрытие · C — подтверждение"));
+  if(typeof competencyBlock==="function")competencyBlock();
   for(const [name,v] of Object.entries(state.domains)){
-    const group=details(name+" · M "+v.m+"% · D "+v.d+"% · C "+v.c+"%");
+    const kPart=" · K "+(v.c>0&&v.k!=null?v.k+"%":"—");
+    const group=details(name+" · M "+v.m+"% · D "+v.d+"% · C "+v.c+"%"+kPart);
     for(const s of state.stats.filter(s=>v.skills.includes(s.id))){
       group.append(details(s.title+" · "+s.m+"% / "+s.d+"% / "+s.c+"%",
         table(["Дата","Задание","Балл"],state.history.filter(h=>h.skill===s.id).map(h=>[h.at,h.prompt,h.pending?"Ожидает":h.score]))));
@@ -130,12 +153,15 @@ async function settingsPage(){
     fields[k]=input(cfg[k],typeof cfg[k]==="number"?"number":"text");
     assistant.append(field(title,fields[k]));
   }
+  const effort=select([["high","high (по умолчанию)"],["low","low"],["medium","medium (→ high)"],["max","max"],["","по умолчанию провайдера"]],cfg.reasoning_effort??"high");
+  assistant.append(field("Глубина рассуждений (DeepSeek)",effort));
   assistant.append(field("API-ключ",keyField),row(btn("Сохранить ключ",async()=>{
     await api("ai/key/write",{key:keyField.value,confirm:true});keyField.value="";toast("Ключ сохранён")
   }),btn("Удалить ключ",async()=>{await api("ai/key/delete",{confirm:true});toast("Ключ удалён")}),
   btn("Сохранить настройки",async()=>{
     const body={enabled:enabled.flag.checked};
     for(const [k,node] of Object.entries(fields))body[k]=node.type==="number"?Number(node.value):node.value.trim();
+    body.reasoning_effort=effort.value;
     await api("ai/settings",body);drawAssistant();toast("Сохранено");
   },"primary")));
   const n=input(s.daily_target,"number"),mix=mixSelect(s.difficulty_mix),delay=input(s.control_delay_hours,"number");
@@ -145,7 +171,7 @@ async function settingsPage(){
       await api("livecoding/settings",{daily_target:+n.value,difficulty_mix:mix.value,control_delay_hours:+delay.value});
       course=await api("course");toc();toast("Сохранено");
     },"primary"),btn("Светлая / тёмная тема",switchTheme),btn("Шрифты и переносы",readingSettings))),
-    box("Курс и среда",row(btn("Проверить Docker и образы",probeEnvironment),btn("Обновить главы",reloadCourse),
+    box("Курс и среда",row(btn("Обновить главы",reloadCourse,"primary"),btn("Проверить Docker и образы",probeEnvironment),
       btn("Открыть папку курса",()=>api("folder",{})),btn("Проверить материал курса",()=>quality()))));
   files();
 }

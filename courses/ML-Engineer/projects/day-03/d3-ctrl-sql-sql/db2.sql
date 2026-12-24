@@ -1,0 +1,14 @@
+CREATE TABLE devices(device_id INTEGER PRIMARY KEY,model TEXT NOT NULL,owner_id INTEGER);
+CREATE TABLE readings(reading_id INTEGER PRIMARY KEY,device_id INTEGER NOT NULL,measured_at TEXT NOT NULL,value REAL);
+
+INSERT INTO devices VALUES
+(1,'X',10),
+(2,'Y',NULL),
+(3,'Z',20);
+
+INSERT INTO readings VALUES
+(1,1,'2025-11-01 10:00',0.0),
+(2,1,'2025-11-01 10:01',0.0),
+(3,2,'2025-11-01 10:00',NULL),
+(4,2,'2025-11-01 10:01',NULL);
+INSERT INTO readings VALUES(99,999,'2025-11-01 12:00',100);

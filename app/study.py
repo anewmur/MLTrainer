@@ -404,7 +404,12 @@ def dashboard(conn, data):
     tree = {name:dict(skills=[s["id"] for s in group], **{
         k:round(sum(s[k] for s in group)/len(group),1) for k in ("m","d","c")
     }) for name,group in domains.items()}
-    return dict(
+    for domain in data.get("domains") or []:
+        tree.setdefault(
+            domain["id"],
+            dict(skills=[], m=0.0, d=0.0, c=0.0, k=None),
+        )
+    result = dict(
         domains=tree,
         timeline=[
             dict(at=at, event=event, values=json.loads(raw))
@@ -444,6 +449,232 @@ def dashboard(conn, data):
         ticks=ticks,
         due=sorted(due, key=lambda x: x["date"]),
     )
+    roadmap, bars = roadmap_view(conn, data, result, grouped=grouped)
+    result["roadmap"] = roadmap
+    result["competency_bars"] = bars
+    for bar in bars:
+        dom = result["domains"].get(bar["domain"])
+        if dom is not None:
+            dom["m"] = bar["earned_total"]
+            dom["d"] = bar["passed_total"]
+            dom["c"] = bar["c"]
+            dom["k"] = bar["k"]
+            dom["earned_total"] = bar["earned_total"]
+            dom["passed_total"] = bar["passed_total"]
+    return result
+
+
+def _day_task_keys(day, data):
+    keys = set()
+    if not day:
+        return keys
+    for section in day.get("sections", []):
+        for block in section.get("blocks", []):
+            if block.get("kind") == "task":
+                task = data["tasks"].get(block.get("id"))
+                if task:
+                    keys.add(variants.task_key(task))
+            elif block.get("kind") == "slot" and block.get("fixed"):
+                task = data["tasks"].get(block.get("fixed"))
+                if task:
+                    keys.add(variants.task_key(task))
+    return keys
+
+
+def _task_done(task, progress):
+    state = progress.get(variants.task_key(task))
+    if not state or not state[1]:
+        return False
+    score = state[0]
+    if task["type"] == "oral":
+        return True
+    if task["type"] in {"written", "review"}:
+        return score is None or score >= 0.6
+    return score == 1
+
+
+def _day_status(conn, day, data, opened, progress, day_keys, task_by_key):
+    if not day:
+        return "soon"
+    has_attempts = False
+    if day_keys:
+        marks = ",".join("?" for _ in day_keys)
+        has_attempts = (
+            conn.execute(
+                f"SELECT 1 FROM attempts WHERE item IN ({marks}) LIMIT 1",
+                tuple(day_keys),
+            ).fetchone()
+            is not None
+        )
+    if not has_attempts and day["id"] not in opened:
+        return "not_started"
+    tasks = [task_by_key[key] for key in day_keys if key in task_by_key]
+    if tasks and all(_task_done(task, progress) for task in tasks):
+        return "done"
+    return "in_progress"
+
+
+def _domain_day_metrics(day, domain, data, state, task_by_key, day_keys, now, grouped=None):
+    relevant = [
+        task_by_key[key]
+        for key in day_keys
+        if key in task_by_key
+        and data["skills"].get(task_by_key[key]["skill"], {}).get("domain") == domain
+    ]
+    if not relevant:
+        return 0.0, 0.0
+    keys_by_skill = defaultdict(set)
+    for task in relevant:
+        keys_by_skill[task["skill"]].add(variants.task_key(task))
+    total = 0
+    p_sum = 0.0
+    m_sum = 0.0
+    for sid, keys in keys_by_skill.items():
+        if grouped is not None:
+            rows = [row for row in grouped.get(sid, ()) if row["item"] in keys]
+        else:
+            rows = [row for row in reversed(state.get("history", ())) if row["item"] in keys]
+        summary = summarize(rows, data["skills"][sid]["profile"], now)
+        count = len(keys)
+        total += count
+        p_sum += summary["d"] * count
+        m_sum += summary["m"] * count
+    return round(p_sum / total, 1), round(m_sum / total, 1)
+
+
+def roadmap_view(conn, data, state, grouped=None):
+    now = control.utcnow()
+    from . import plans
+
+    opened = plans.started(conn)
+    progress = {
+        item: (score, done)
+        for item, score, done in conn.execute(
+            "SELECT item,score,done FROM progress"
+        )
+    }
+    task_by_key = {variants.task_key(task): task for task in data["tasks"].values()}
+    day_by_id = {day["id"]: day for day in data["days"]}
+    raw = data.get("roadmap")
+
+    if not raw:
+        roadmap = []
+        for day in sorted(data["days"], key=lambda d: d["order"]):
+            keys = _day_task_keys(day, data)
+            roadmap.append(
+                {
+                    "chapter_id": day["id"],
+                    "order": day["order"],
+                    "title": day["title"],
+                    "planned_minutes": day.get(
+                        "planned_minutes", day.get("minutes_total", 0)
+                    ),
+                    "topics": day.get("topics", []),
+                    "skills": day.get("skills", []),
+                    "contributions": {},
+                    "status": _day_status(
+                        conn, day, data, opened, progress, keys, task_by_key
+                    ),
+                }
+            )
+        return roadmap, []
+
+    domains = data.get("domains") or []
+    domain_titles = {d["id"]: d["title"] for d in domains}
+    domain_ids = [d["id"] for d in domains]
+    if not domain_ids:
+        domain_ids = sorted(
+            {key for item in raw for key in item.get("contributions", {})}
+        )
+        domain_titles = {key: key for key in domain_ids}
+
+    metrics = {}
+    roadmap = []
+    ordered_roadmap = sorted(raw, key=lambda x: x["order"])
+    for item in ordered_roadmap:
+        chapter_id = item["chapter_id"]
+        day = day_by_id.get(chapter_id)
+        keys = _day_task_keys(day, data) if day else set()
+        status = _day_status(conn, day, data, opened, progress, keys, task_by_key)
+        roadmap.append(
+            {
+                "chapter_id": chapter_id,
+                "order": item["order"],
+                "title": item["title"],
+                "planned_minutes": item.get("planned_minutes", 0),
+                "topics": item.get("topics", []),
+                "skills": item.get("skills", []),
+                "contributions": item.get("contributions", {}),
+                "status": status,
+            }
+        )
+        for domain in domain_ids:
+            weight = item.get("contributions", {}).get(domain, 0)
+            if status == "soon" or not day or weight == 0:
+                p_pct = 0.0
+                m_pct = 0.0
+            else:
+                p_pct, m_pct = _domain_day_metrics(
+                    day, domain, data, state, task_by_key, keys, now, grouped=grouped
+                )
+            metrics[(chapter_id, domain)] = (p_pct, m_pct, weight, status)
+
+    bars = []
+    for domain in domain_ids:
+        segments = []
+        earned_total = 0.0
+        passed_total = 0.0
+        for item in ordered_roadmap:
+            chapter_id = item["chapter_id"]
+            p_pct, m_pct, weight, status = metrics[(chapter_id, domain)]
+            if weight <= 0:
+                continue
+            passed_pct = weight * p_pct / 100.0
+            earned_pct = weight * m_pct / 100.0
+            passed_total += passed_pct
+            earned_total += earned_pct
+            segments.append(
+                {
+                    "chapter_id": chapter_id,
+                    "order": item["order"],
+                    "title": item["title"],
+                    "status": status,
+                    "weight": weight,
+                    "p_pct": p_pct,
+                    "m_pct": m_pct,
+                    "passed_pct": round(passed_pct, 4),
+                    "earned_pct": round(earned_pct, 4),
+                }
+            )
+        group = [
+            skill
+            for skill in state["stats"]
+            if data["skills"].get(skill["id"], {}).get("domain") == domain
+        ]
+        c_value = state.get("domains", {}).get(domain, {}).get("c", 0.0)
+        if not group:
+            c_value = 0.0
+        num = 0.0
+        den = 0.0
+        for skill in group:
+            c = skill.get("c") or 0.0
+            k = skill.get("k")
+            if c > 0 and k is not None:
+                num += k * c
+                den += c
+        k_value = round(num / den, 1) if den > 0 and c_value > 0 else None
+        bars.append(
+            {
+                "domain": domain,
+                "title": domain_titles.get(domain, domain),
+                "earned_total": round(earned_total, 1),
+                "passed_total": round(passed_total, 1),
+                "c": round(c_value, 1),
+                "k": k_value,
+                "segments": segments,
+            }
+        )
+    return roadmap, bars
 
 
 def markdown_report(state, course):

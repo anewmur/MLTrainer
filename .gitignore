@@ -13,3 +13,6 @@ server_stderr.log
 .vscode/
 backups/
 .env
+.backup-*/
+*.bak*
+server.lock

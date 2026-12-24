@@ -1,0 +1,5 @@
+order_id,client_id,amount_kopecks,status
+1,1,55000,paid
+2,1,100000,paid
+3,2,19999,new
+4,3,90000,paid

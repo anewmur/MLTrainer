@@ -7,6 +7,9 @@ from pydantic import BaseModel, Field
 from . import variants, control, exam
 
 
+INTERVALS = (1, 3, 7, 14, 30)
+
+
 def seed(conn, context, number=None):
     if number is None:
         number = conn.execute("SELECT value FROM preferences WHERE name='bank_seed'").fetchone()[0]
@@ -65,9 +68,9 @@ def schedule(schedule_rows, sid, title, rows, history, notes, now):
         and x["factor"] == 1
         for x in first.values()
     )
-    if completed >= 4:
+    if completed >= len(INTERVALS):
         return None
-    date = control.utc_date(anchor["at"]) + timedelta(days=[1, 3, 7, 14][completed])
+    date = control.utc_date(anchor["at"]) + timedelta(days=INTERVALS[completed])
     if date.weekday() >= 5:
         date += timedelta(days=7 - date.weekday())
     other = len(

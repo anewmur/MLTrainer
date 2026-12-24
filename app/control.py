@@ -2,6 +2,7 @@
 
 from datetime import datetime, timedelta, timezone
 import json
+import re
 
 from fastapi import HTTPException
 from . import variants
@@ -27,6 +28,15 @@ def utcnow():
 def utc_date(text):
     return datetime.fromisoformat(text).replace(tzinfo=timezone.utc)
 
+
+
+def _norm_predict(text):
+    s = str(text).strip()
+    s = re.sub(r"\s*([|,[\]():])\s*", r"\1", s)
+    s = re.sub(r"\s+", " ", s)
+    if re.search(r"[A-Za-zА-Яа-яЁё]", s):
+        s = s.lower()
+    return s
 
 def grade(task, answer):
     if task["type"] in {"single", "multi"}:
@@ -66,7 +76,7 @@ def grade(task, answer):
                 return int(answer.split(":")[0].strip() == str(expected))
         except (ValueError, TypeError, OverflowError):
             return 0
-        return int(answer.strip() == str(expected).strip())
+        return int(_norm_predict(answer) == _norm_predict(expected))
     return None
 
 

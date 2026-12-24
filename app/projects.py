@@ -292,8 +292,8 @@ def verdict(checks, results):
     )
 
 
-def run(project, answer, rows=None, trial=False):
-    from .docker_runtime import execute_json
+def run(project, answer, rows=None, trial=False, local=False):
+    from .docker_runtime import execute_json, execute_local
 
     try:
         sources = json.loads(answer)
@@ -355,22 +355,26 @@ def run(project, answer, rows=None, trial=False):
         duration = project["timeout"] - (time.monotonic() - start)
         if duration <= 0:
             raise HTTPException(408, "Время проекта истекло")
-        response = execute_json(
-            "project_worker.py",
-            dict(
-                sources=sources,
-                entry=stage["entry"],
-                inputs=inputs,
-                outputs=stage["outputs"],
-                tests=tests,
-                seed=project["seed"],
-                http=project.get("http", []),
-                trial=trial,
-                runtime=project["runtime"],
-            ),
-            duration,
-            project["runtime"],
+        body = dict(
+            sources=sources,
+            entry=stage["entry"],
+            inputs=inputs,
+            outputs=stage["outputs"],
+            tests=tests,
+            seed=project["seed"],
+            http=project.get("http", []),
+            trial=trial,
+            runtime=project["runtime"],
         )
+        if local:
+            response = execute_local("project_worker.py", body, duration)
+        else:
+            response = execute_json(
+                "project_worker.py",
+                body,
+                duration,
+                project["runtime"],
+            )
         if trial:
             previews.extend(response.get("previews", [])[: 10 - len(previews)])
             logs.append(sid + "\n" + str(response.get("log", ""))[:8000])

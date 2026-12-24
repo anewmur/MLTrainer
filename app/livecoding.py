@@ -1,4 +1,5 @@
 """Independent algorithm practice."""
+import inspect
 import json
 import random
 import re
@@ -33,26 +34,163 @@ def help_used(conn,pid):
         ON CONFLICT(problem_id) DO UPDATE SET used_help=1""",(pid,))
 
 
-def assign(conn,bank,day_id,cfg=None):
-    row = conn.execute("SELECT problem_ids,difficulty_mix FROM day_livecoding WHERE day_id=?",(day_id,)).fetchone()
+def _category_stats(conn, bank):
+    """Per-category weakness score based on recorded progress."""
+    stats = {}
+    for p in bank.values():
+        stats.setdefault(p["category"], {
+            "attempted": 0,
+            "attempts": 0,
+            "helped": 0,
+            "slow": 0,
+            "seen": 0,
+        })
+    for pid, status, attempts, best, used in conn.execute(
+        "SELECT problem_id,status,attempts,best_seconds,used_help "
+        "FROM livecoding_progress"
+    ):
+        p = bank.get(pid)
+        if not p:
+            continue
+        s = stats[p["category"]]
+        s["seen"] += 1
+        if status == "attempted":
+            s["attempted"] += 1
+        if attempts:
+            s["attempts"] += attempts
+        if used:
+            s["helped"] += 1
+        if best and best >= 900:
+            s["slow"] += 1
+    for s in stats.values():
+        score = (
+            s["attempted"] * 5
+            + s["helped"] * 3
+            + s["attempts"] * 1
+            + s["slow"] * 2
+        )
+        if s["seen"] == 0:
+            score += 2
+        s["score"] = score
+    return stats
+
+
+def assign(conn, bank, day_id, cfg=None):
+    row = conn.execute(
+        "SELECT problem_ids,difficulty_mix FROM day_livecoding WHERE day_id=?",
+        (day_id,),
+    ).fetchone()
     if row and cfg:
         return
     if not row and not cfg:
-        raise HTTPException(409,"Сначала начните занятие")
-    ids,mix = (json.loads(row[0]),row[1]) if row else ([],cfg.difficulty_mix)
-    solved = {i for i, in conn.execute("SELECT problem_id FROM livecoding_progress WHERE status='solved'")}
-    choices = [i for i,p in bank.items() if i not in ids and i not in solved
-               and (mix=="mixed" or mix==p["difficulty"])]
-    random.shuffle(choices)
-    if row and not choices:
-        raise HTTPException(409,"Нет новых задач этой сложности")
-    for _ in range(min(len(choices),1 if row else cfg.daily_target)):
-        want = "medium" if len(ids)%2 else "easy"
-        pick = next((i for i in choices if bank[i]["difficulty"]==want),choices[0])
-        ids.append(pick)
-        choices.remove(pick)
-    conn.execute("INSERT OR REPLACE INTO day_livecoding VALUES(?,?,?)",(day_id,json.dumps(ids),mix))
+        raise HTTPException(409, "Сначала начните занятие")
+    ids, mix = (json.loads(row[0]), row[1]) if row else ([], cfg.difficulty_mix)
 
+    progress = {}
+    solved = set()
+    for pid, status, attempts, best, used in conn.execute(
+        "SELECT problem_id,status,attempts,best_seconds,used_help "
+        "FROM livecoding_progress"
+    ):
+        progress[pid] = {
+            "status": status,
+            "attempts": attempts or 0,
+            "best": best,
+            "used": bool(used),
+        }
+        if status == "solved":
+            solved.add(pid)
+
+    stats = _category_stats(conn, bank)
+
+    def eligible(p, difficulty):
+        if mix != "mixed" and p["difficulty"] != mix:
+            return False
+        if difficulty and p["difficulty"] != difficulty:
+            return False
+        return True
+
+    def is_hard_repeat(pid):
+        pr = progress.get(pid)
+        return bool(
+            pr
+            and pr["status"] == "solved"
+            and (
+                pr["used"]
+                or pr["attempts"] >= 2
+                or (pr["best"] is not None and pr["best"] >= 900)
+            )
+        )
+
+    def hard_key(pid):
+        pr = progress[pid]
+        return (pr["used"], pr["attempts"], pr["best"] or 0)
+
+    def cat_counts():
+        cc = {}
+        for pid in ids:
+            if pid in bank:
+                cat = bank[pid]["category"]
+                cc[cat] = cc.get(cat, 0) + 1
+        return cc
+
+    def pick_unsolved(difficulty):
+        candidates = [
+            pid
+            for pid, p in bank.items()
+            if pid not in ids
+            and pid not in solved
+            and eligible(p, difficulty)
+        ]
+        if not candidates:
+            return None
+        cc = cat_counts()
+        scored = []
+        for pid in candidates:
+            cat = bank[pid]["category"]
+            # Penalize categories already used in the current plan
+            # (10x per occurrence) so the day plan spans several topics
+            # while weak categories keep priority.
+            depth = min(cc.get(cat, 0), 10)
+            w = stats[cat]["score"] * (10 ** (10 - depth))
+            scored.append((w, pid))
+        best = max(w for w, _ in scored)
+        top = [pid for w, pid in scored if w == best]
+        return random.choice(top)
+
+    def pick_hard_repeat(difficulty):
+        candidates = [
+            pid
+            for pid, p in bank.items()
+            if pid not in ids
+            and eligible(p, difficulty)
+            and is_hard_repeat(pid)
+        ]
+        if not candidates:
+            return None
+        return max(candidates, key=hard_key)
+
+    need = 1 if row else cfg.daily_target
+    added = 0
+    while added < need:
+        if mix == "mixed":
+            want = "medium" if (len(ids) % 2) else "easy"
+            pick = pick_unsolved(want) or pick_unsolved(None)
+            if pick is None:
+                pick = pick_hard_repeat(want) or pick_hard_repeat(None)
+        else:
+            pick = pick_unsolved(None) or pick_hard_repeat(None)
+        if pick is None:
+            if row:
+                raise HTTPException(409, "Нет новых задач этой сложности")
+            break
+        ids.append(pick)
+        added += 1
+
+    conn.execute(
+        "INSERT OR REPLACE INTO day_livecoding VALUES(?,?,?)",
+        (day_id, json.dumps(ids), mix),
+    )
 
 
 def migrate(conn):
@@ -102,7 +240,7 @@ def summary(conn, bank, day_id=""):
     cfg = Settings.model_validate_json(row[0].replace('"all"','"mixed"')) if row else Settings()
     problems = {}
     for pid, p in bank.items():
-        public = {k:v for k,v in p.items() if k not in ("solution","check","time_complexity","space_complexity")}
+        public = {k:v for k,v in p.items() if k not in ("solution","check")}
         problems[pid] = dict(public, status="unsolved", attempts=0, best_seconds=None,
                              last_code=None, notes="", solved_day=None, used_help=False)
     for pid,status,n,seconds,code,note,d,used in conn.execute(
@@ -220,11 +358,21 @@ def install(app, database, run_trial, root):
 
     @router.post("/{problem_id}/trial")
     def trial(problem_id: str, body: Draft):
-        return run_trial(problem(problem_id), body.code)
+        task = problem(problem_id)
+        parameters = {}
+        try:
+            parameters = inspect.signature(run_trial).parameters
+        except (TypeError, ValueError):
+            pass
+        if "local" in parameters:
+            return run_trial(task, body.code, local=True)
+        return run_trial(task, body.code)
 
     @router.post("/{problem_id}/check")
     def check(problem_id: str, body: Draft, day_id:str=""):
-        verdict = docker_runtime.run_isolated(body.code, problem(problem_id)["check"])
+        verdict = docker_runtime.run_isolated(
+            body.code, problem(problem_id)["check"], local=True
+        )
         with database() as conn:
             record(conn, problem_id, body, verdict["result"] == "passed")
             return dict(verdict=verdict, progress=summary(conn, tasks(),day_id))
