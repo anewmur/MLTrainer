@@ -1,0 +1,381 @@
+<svg xmlns="http://www.w3.org/2000/svg"
+     width="1120"
+     height="880"
+     viewBox="0 0 1120 880"
+     role="img"
+     aria-labelledby="title description">
+
+  <title id="title">Почему при соединении таблиц завышается выручка</title>
+  <desc id="description">
+    У клиента c1 два заказа o101 и o102 по 40 рублей и три устройства
+    dA, dB, dC. После двух LEFT JOIN получается шесть строк.
+    GROUP BY и SUM дают 240 рублей вместо 80.
+    У клиента c2 один заказ o103 на 60 рублей и нет устройств.
+    LEFT JOIN сохраняет одну строку с NULL в столбце device_id.
+    Общая выручка после ошибочного подсчёта составляет 300 рублей
+    вместо 140.
+  </desc>
+
+  <defs>
+    <style>
+      text {
+        font-family: "DejaVu Sans", "Arial", sans-serif;
+        fill: #1e293b;
+      }
+      .title {
+        font-size: 27px;
+        font-weight: 700;
+      }
+      .subtitle {
+        font-size: 17px;
+        fill: #475569;
+      }
+      .section {
+        font-size: 19px;
+        font-weight: 700;
+      }
+      .head {
+        font-family: "DejaVu Sans Mono", "Consolas", monospace;
+        font-size: 16px;
+        font-weight: 700;
+        fill: #475569;
+      }
+      .cell {
+        font-family: "DejaVu Sans Mono", "Consolas", monospace;
+        font-size: 18px;
+      }
+      .body {
+        font-size: 17px;
+      }
+      .small {
+        font-size: 15px;
+        fill: #475569;
+      }
+      .blue {
+        fill: #1d4ed8;
+      }
+      .violet {
+        fill: #6d28d9;
+      }
+      .green {
+        fill: #047857;
+      }
+      .red {
+        fill: #b91c1c;
+      }
+      .muted {
+        fill: #64748b;
+      }
+      .bold {
+        font-weight: 700;
+      }
+      .formula {
+        font-size: 21px;
+        font-weight: 700;
+      }
+      .result {
+        font-size: 23px;
+        font-weight: 700;
+      }
+      .line {
+        stroke: #cbd5e1;
+        stroke-width: 1;
+      }
+      .border {
+        stroke: #cbd5e1;
+        stroke-width: 1.5;
+      }
+    </style>
+
+    <marker id="arrow-blue"
+            viewBox="0 0 10 10"
+            refX="9" refY="5"
+            markerWidth="7" markerHeight="7"
+            orient="auto-start-reverse">
+      <path d="M 0 0 L 10 5 L 0 10 Z" fill="#3b82f6"/>
+    </marker>
+
+    <marker id="arrow-violet"
+            viewBox="0 0 10 10"
+            refX="9" refY="5"
+            markerWidth="7" markerHeight="7"
+            orient="auto-start-reverse">
+      <path d="M 0 0 L 10 5 L 0 10 Z" fill="#8b5cf6"/>
+    </marker>
+
+    <marker id="arrow-green"
+            viewBox="0 0 10 10"
+            refX="9" refY="5"
+            markerWidth="7" markerHeight="7"
+            orient="auto-start-reverse">
+      <path d="M 0 0 L 10 5 L 0 10 Z" fill="#059669"/>
+    </marker>
+  </defs>
+
+  <rect width="1120" height="880" fill="#ffffff"/>
+
+  <!-- Заголовок -->
+  <text x="36" y="46" class="title">
+    Почему при соединении таблиц завышается выручка
+  </text>
+  <text x="36" y="78" class="subtitle">
+    Каждый заказ соединяется со всеми устройствами своего клиента.
+  </text>
+
+  <!-- Заголовки этапов -->
+  <text x="36" y="126" class="section">Исходные заказы</text>
+  <text x="354" y="126" class="section">После двух LEFT JOIN</text>
+  <text x="816" y="126" class="section">После GROUP BY</text>
+
+  <!-- Исходные заказы клиента c1 -->
+  <rect x="36" y="150" width="260" height="354" rx="12"
+        fill="#f8fafc" class="border"/>
+
+  <text x="54" y="181" class="section">c1 · Аня</text>
+  <text x="54" y="207" class="small">Три устройства</text>
+  <text x="54" y="231" class="cell bold">dA, dB, dC</text>
+
+  <rect x="52" y="250" width="228" height="77" rx="8"
+        fill="#eff6ff" stroke="#93c5fd"/>
+
+  <text x="68" y="279" class="cell blue bold">o101</text>
+  <text x="264" y="279" text-anchor="end"
+        class="cell blue bold">40 ₽</text>
+  <text x="68" y="307" class="small">Первый заказ</text>
+
+  <rect x="52" y="343" width="228" height="77" rx="8"
+        fill="#f5f3ff" stroke="#c4b5fd"/>
+
+  <text x="68" y="372" class="cell violet bold">o102</text>
+  <text x="264" y="372" text-anchor="end"
+        class="cell violet bold">40 ₽</text>
+  <text x="68" y="400" class="small">Второй заказ</text>
+
+  <line x1="52" y1="439" x2="280" y2="439" class="line"/>
+  <text x="166" y="476" text-anchor="middle" class="formula">
+    40 + 40 = 80 ₽
+  </text>
+
+  <!-- Исходный заказ клиента c2 -->
+  <rect x="36" y="530" width="260" height="160" rx="12"
+        fill="#f8fafc" class="border"/>
+
+  <text x="54" y="561" class="section">c2 · Борис</text>
+  <text x="54" y="588" class="small">Устройств нет</text>
+
+  <rect x="52" y="606" width="228" height="64" rx="8"
+        fill="#ecfdf5" stroke="#6ee7b7"/>
+
+  <text x="68" y="645" class="cell green bold">o103</text>
+  <text x="264" y="645" text-anchor="end"
+        class="cell green bold">60 ₽</text>
+
+  <!-- Стрелки от заказов к строкам соединения -->
+  <g fill="none" stroke="#3b82f6" stroke-width="1.8"
+     marker-end="url(#arrow-blue)">
+    <path d="M 280 289 C 317 289, 313 222, 349 222"/>
+    <path d="M 280 289 C 317 289, 313 270, 349 270"/>
+    <path d="M 280 289 C 317 289, 313 318, 349 318"/>
+  </g>
+
+  <g fill="none" stroke="#8b5cf6" stroke-width="1.8"
+     marker-end="url(#arrow-violet)">
+    <path d="M 280 382 C 317 382, 313 366, 349 366"/>
+    <path d="M 280 382 C 317 382, 313 414, 349 414"/>
+    <path d="M 280 382 C 317 382, 313 462, 349 462"/>
+  </g>
+
+  <path d="M 280 638 C 316 638, 318 612, 349 612"
+        fill="none" stroke="#059669" stroke-width="1.8"
+        marker-end="url(#arrow-green)"/>
+
+  <!-- Результат соединения для c1 -->
+  <rect x="354" y="150" width="414" height="336" rx="9"
+        fill="#ffffff" class="border"/>
+
+  <path d="M 363 150 H 759 Q 768 150 768 159 V 198
+           H 354 V 159 Q 354 150 363 150 Z"
+        fill="#f1f5f9"/>
+
+  <rect x="355" y="198" width="412" height="144"
+        fill="#eff6ff"/>
+  <path d="M 355 342 H 767 V 477 Q 767 485 759 485
+           H 363 Q 355 485 355 477 Z"
+        fill="#f5f3ff"/>
+
+  <g class="head" text-anchor="middle">
+    <text x="410" y="180">client_id</text>
+    <text x="514" y="180">order_id</text>
+    <text x="609" y="180">amount</text>
+    <text x="710" y="180">device_id</text>
+  </g>
+
+  <g class="line">
+    <line x1="466" y1="150" x2="466" y2="486"/>
+    <line x1="562" y1="150" x2="562" y2="486"/>
+    <line x1="656" y1="150" x2="656" y2="486"/>
+    <line x1="354" y1="198" x2="768" y2="198"/>
+    <line x1="354" y1="246" x2="768" y2="246"/>
+    <line x1="354" y1="294" x2="768" y2="294"/>
+    <line x1="354" y1="342" x2="768" y2="342"/>
+    <line x1="354" y1="390" x2="768" y2="390"/>
+    <line x1="354" y1="438" x2="768" y2="438"/>
+  </g>
+
+  <g class="cell" text-anchor="middle">
+    <text x="410" y="228">c1</text>
+    <text x="514" y="228" class="blue bold">o101</text>
+    <text x="609" y="228" class="blue bold">40</text>
+    <text x="710" y="228">dA</text>
+
+    <text x="410" y="276">c1</text>
+    <text x="514" y="276" class="blue bold">o101</text>
+    <text x="609" y="276" class="blue bold">40</text>
+    <text x="710" y="276">dB</text>
+
+    <text x="410" y="324">c1</text>
+    <text x="514" y="324" class="blue bold">o101</text>
+    <text x="609" y="324" class="blue bold">40</text>
+    <text x="710" y="324">dC</text>
+
+    <text x="410" y="372">c1</text>
+    <text x="514" y="372" class="violet bold">o102</text>
+    <text x="609" y="372" class="violet bold">40</text>
+    <text x="710" y="372">dA</text>
+
+    <text x="410" y="420">c1</text>
+    <text x="514" y="420" class="violet bold">o102</text>
+    <text x="609" y="420" class="violet bold">40</text>
+    <text x="710" y="420">dB</text>
+
+    <text x="410" y="468">c1</text>
+    <text x="514" y="468" class="violet bold">o102</text>
+    <text x="609" y="468" class="violet bold">40</text>
+    <text x="710" y="468">dC</text>
+  </g>
+
+  <text x="561" y="512" text-anchor="middle" class="small">
+    2 заказа × 3 устройства = 6 строк
+  </text>
+
+  <!-- Результат соединения для c2 -->
+  <rect x="354" y="530" width="414" height="112" rx="9"
+        fill="#ffffff" class="border"/>
+
+  <path d="M 363 530 H 759 Q 768 530 768 539 V 578
+           H 354 V 539 Q 354 530 363 530 Z"
+        fill="#f1f5f9"/>
+
+  <path d="M 355 578 H 767 V 633 Q 767 641 759 641
+           H 363 Q 355 641 355 633 Z"
+        fill="#ecfdf5"/>
+
+  <g class="head" text-anchor="middle">
+    <text x="410" y="560">client_id</text>
+    <text x="514" y="560">order_id</text>
+    <text x="609" y="560">amount</text>
+    <text x="710" y="560">device_id</text>
+  </g>
+
+  <g class="line">
+    <line x1="466" y1="530" x2="466" y2="642"/>
+    <line x1="562" y1="530" x2="562" y2="642"/>
+    <line x1="656" y1="530" x2="656" y2="642"/>
+    <line x1="354" y1="578" x2="768" y2="578"/>
+  </g>
+
+  <g class="cell" text-anchor="middle">
+    <text x="410" y="618">c2</text>
+    <text x="514" y="618" class="green bold">o103</text>
+    <text x="609" y="618" class="green bold">60</text>
+    <text x="710" y="618" class="muted">NULL</text>
+  </g>
+
+  <text x="561" y="670" text-anchor="middle" class="small">
+    LEFT JOIN сохраняет заказ Бориса
+  </text>
+
+  <!-- Скобки, показывающие группы строк -->
+  <g fill="none" stroke="#64748b" stroke-width="1.8"
+     stroke-linecap="round" stroke-linejoin="round">
+    <path d="M 778 198 H 788 V 486 H 778"/>
+    <path d="M 788 342 H 808"/>
+    <path d="M 802 336 L 808 342 L 802 348"/>
+
+    <path d="M 778 578 H 788 V 642 H 778"/>
+    <path d="M 788 610 H 808"/>
+    <path d="M 802 604 L 808 610 L 802 616"/>
+  </g>
+
+  <!-- Группировка для c1 -->
+  <rect x="816" y="150" width="268" height="354" rx="12"
+        fill="#fff7f7" stroke="#fca5a5" stroke-width="1.5"/>
+
+  <text x="836" y="182" class="section">c1 · Аня</text>
+
+  <text x="836" y="220" class="head">COUNT(*)</text>
+  <text x="1064" y="220" text-anchor="end"
+        class="cell bold">6</text>
+
+  <line x1="836" y1="240" x2="1064" y2="240"
+        stroke="#fecaca"/>
+
+  <text x="836" y="270" class="head">SUM(o.amount)</text>
+
+  <text x="836" y="304" class="body blue bold">o101</text>
+  <text x="1064" y="304" text-anchor="end"
+        class="body blue bold">3 × 40 = 120</text>
+
+  <text x="836" y="338" class="body violet bold">o102</text>
+  <text x="1064" y="338" text-anchor="end"
+        class="body violet bold">3 × 40 = 120</text>
+
+  <line x1="836" y1="358" x2="1064" y2="358"
+        stroke="#fecaca"/>
+
+  <text x="950" y="393" text-anchor="middle"
+        class="formula red">120 + 120 = 240 ₽</text>
+
+  <rect x="832" y="413" width="236" height="73" rx="8"
+        fill="#fee2e2"/>
+
+  <text x="950" y="442" text-anchor="middle"
+        class="body red bold">Вместо 80 ₽</text>
+  <text x="950" y="469" text-anchor="middle"
+        class="body red">Выручка утроилась</text>
+
+  <!-- Группировка для c2 -->
+  <rect x="816" y="530" width="268" height="160" rx="12"
+        fill="#f0fdf4" stroke="#86efac" stroke-width="1.5"/>
+
+  <text x="836" y="561" class="section">c2 · Борис</text>
+
+  <text x="836" y="596" class="head">COUNT(*)</text>
+  <text x="1064" y="596" text-anchor="end"
+        class="cell bold">1</text>
+
+  <text x="836" y="628" class="head">SUM(o.amount)</text>
+  <text x="1064" y="628" text-anchor="end"
+        class="cell green bold">60</text>
+
+  <text x="950" y="666" text-anchor="middle"
+        class="body green bold">Выручка верна</text>
+
+  <!-- Сопоставление общей выручки -->
+  <rect x="36" y="724" width="1048" height="128" rx="12"
+        fill="#f8fafc" stroke="#cbd5e1" stroke-width="1.5"/>
+
+  <line x1="560" y1="744" x2="560" y2="832"
+        stroke="#cbd5e1" stroke-width="1.5"/>
+
+  <text x="298" y="764" text-anchor="middle"
+        class="body bold">Выручка по исходным заказам</text>
+  <text x="298" y="810" text-anchor="middle"
+        class="result green">80 + 60 = 140 ₽</text>
+
+  <text x="822" y="764" text-anchor="middle"
+        class="body bold">Выручка после соединения таблиц</text>
+  <text x="822" y="810" text-anchor="middle"
+        class="result red">240 + 60 = 300 ₽</text>
+
+</svg>
